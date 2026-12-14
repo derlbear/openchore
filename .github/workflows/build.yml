@@ -2,17 +2,18 @@ name: Build and Push Images
 
 on:
   push:
-    branches: [main, 'release/**']
+    branches: [family-edition]
   pull_request:
-    branches: [main, 'release/**']
+    branches: [family-edition, main, 'release/**']
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 env:
   REGISTRY: ghcr.io
-  API_IMAGE: ghcr.io/liftedkilt/openchore/api
-  WEB_IMAGE: ghcr.io/liftedkilt/openchore/web
+  API_IMAGE: ghcr.io/derlbear/openchore/api
+  WEB_IMAGE: ghcr.io/derlbear/openchore/web
 
 jobs:
   test:
@@ -68,7 +69,10 @@ jobs:
   build-api:
     needs: [test, test-e2e]
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'derlbear/openchore' &&
+      github.ref == 'refs/heads/family-edition' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
       packages: write
@@ -86,8 +90,8 @@ jobs:
         with:
           images: ${{ env.API_IMAGE }}
           tags: |
-            type=sha
-            type=raw,value=latest
+            type=sha,format=long
+            type=raw,value=family-edition
 
       - uses: docker/setup-qemu-action@v4
 
@@ -105,7 +109,10 @@ jobs:
   build-web:
     needs: [test, test-e2e]
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      github.repository == 'derlbear/openchore' &&
+      github.ref == 'refs/heads/family-edition' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     permissions:
       contents: read
       packages: write
@@ -123,8 +130,8 @@ jobs:
         with:
           images: ${{ env.WEB_IMAGE }}
           tags: |
-            type=sha
-            type=raw,value=latest
+            type=sha,format=long
+            type=raw,value=family-edition
 
       - uses: docker/setup-qemu-action@v4
 
