@@ -667,6 +667,31 @@ func TestMCPCoversAPI(t *testing.T) {
 	}
 }
 
+func TestMCPFamilyTabletPreferences(t *testing.T) {
+	t.Chdir(t.TempDir())
+	env := setupMCP(t)
+	kid := env.createChild(t, "Child")
+	const read = "get_family_tablet_preferences"
+	const write = "set_family_tablet_preferences"
+	before := env.mustTool(t, read, nil)
+	if before["idle_seconds"] != float64(300) || before["color_mode"] != "auto" {
+		t.Fatalf("unexpected defaults: %v", before)
+	}
+	args := map[string]any{"idle_seconds": 20, "color_mode": "system"}
+	env.expectStatus(t, "POST", "/api/mcp", map[string]any{
+		"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+		"params": map[string]any{"name": write, "arguments": args},
+	}, childHeaders(kid), http.StatusForbidden).Body.Close()
+	if _, isErr := env.callTool(t, adminHeaders(), write, map[string]any{"idle_seconds": 25, "color_mode": "system"}); !isErr {
+		t.Fatal("an unsupported timeout was accepted")
+	}
+	env.mustTool(t, write, args)
+	after := env.mustTool(t, read, nil)
+	if after["idle_seconds"] != float64(20) || after["color_mode"] != "system" {
+		t.Fatalf("unexpected saved preferences: %v", after)
+	}
+}
+
 // --- schedule update endpoint ---
 
 func TestUpdateSchedule(t *testing.T) {

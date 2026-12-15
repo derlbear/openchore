@@ -79,6 +79,10 @@ sets the team goal and switches pictures, gifts and playdates for a family.
 webhooks and their delivery logs, API tokens, sign-in providers and options,
 AI and read-aloud configuration.
 
+**Family tablet**: `get_family_tablet_preferences` reads the inactivity timeout
+for children and the household colour mode. `set_family_tablet_preferences`
+requires both values, so read the current settings first when changing just one.
+
 ### Unassigning keeps history
 
 Deleting a schedule also deletes its completion history, which reports and

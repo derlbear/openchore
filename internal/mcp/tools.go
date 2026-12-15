@@ -448,6 +448,16 @@ func allTools() []*Tool {
 		desc:   "Change a setting (values are strings, e.g. \"true\"). Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice.",
 		method: http.MethodPut, path: "/admin/settings/{key}", required: []string{"value"},
 		props: map[string]any{"key": str("Setting key."), "value": str("New value.")}})
+	add(endpoint{name: "get_family_tablet_preferences", title: "Read family tablet preferences", readOnly: true,
+		desc:   "Read the children's inactivity timeout and the household's light and dark mode.",
+		method: http.MethodGet, path: "/family/preferences"})
+	add(endpoint{name: "set_family_tablet_preferences", title: "Change family tablet preferences",
+		desc:   "Set the children's inactivity timeout and the household's light and dark mode. Both values are required. Read the current preferences first if changing only one.",
+		method: http.MethodPut, path: "/admin/family/preferences", required: []string{"idle_seconds", "color_mode"},
+		props: map[string]any{
+			"idle_seconds": map[string]any{"type": "integer", "enum": []int{0, 15, 20, 30, 60, 120, 300}, "description": "Seconds before a child is signed out. Zero disables automatic sign-out."},
+			"color_mode":   enum("auto keeps the original appearance; system follows the device; time follows the time of day.", "auto", "light", "dark", "system", "time"),
+		}})
 	add(endpoint{name: "export_config", title: "Export configuration", readOnly: true,
 		desc:   "The household's setup as config.yaml text: a readable backup of people, chores, schedules, rewards and settings.",
 		method: http.MethodGet, path: "/admin/export-config", query: []string{"sections"},
