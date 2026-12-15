@@ -1,5 +1,7 @@
 import type { User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration } from './types';
 
+import type { FamilyPreferences } from './FamilyPreferences';
+
 const API_BASE = '/api';
 
 // Resize images client-side before uploading to avoid Nginx body size limits
@@ -62,7 +64,20 @@ export function setBearerToken(token: string | null) {
 // out elsewhere) so the app can return to the profile picker.
 export const SESSION_EXPIRED_EVENT = 'openchore:session-expired';
 
+let pendingMutations = 0;
+export const hasPendingMutation = () => pendingMutations > 0;
+
 async function fetchWithAuth<T>(path: string, options: RequestInit = {}, skipContentType = false): Promise<T> {
+  const mutation = !!options.method && options.method !== 'GET';
+  if (mutation) pendingMutations++;
+  try {
+    return await authenticatedRequest<T>(path, options, skipContentType);
+  } finally {
+    if (mutation) pendingMutations--;
+  }
+}
+
+async function authenticatedRequest<T>(path: string, options: RequestInit, skipContentType: boolean): Promise<T> {
   const headers: Record<string, string> = {
     ...(skipContentType ? {} : { 'Content-Type': 'application/json' }),
     ...(bearerOverride ? { Authorization: `Bearer ${bearerOverride}` } : {}),
@@ -109,6 +124,12 @@ export interface LoginRequest {
 }
 
 export const api = {
+  family: {
+    preferences: () => fetchPublic<FamilyPreferences>('/family/preferences'),
+    savePreferences: (data: FamilyPreferences) => fetchWithAuth<FamilyPreferences>('/admin/family/preferences', {
+      method: 'PUT', body: JSON.stringify(data),
+    }),
+  },
   auth: {
     login: (req: LoginRequest) =>
       fetchPublic<AuthSession>('/auth/login', { method: 'POST', body: JSON.stringify(req) }),
@@ -286,9 +307,9 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify({ assignments }),
       }),
-    redeem: (id: number, pet?: PetPick) => fetchWithAuth<RewardRedemption>(`/rewards/${id}/redeem`, {
+    redeem: (id: number, pet?: PetPick, expectPointsFree = false) => fetchWithAuth<RewardRedemption>(`/rewards/${id}/redeem`, {
       method: 'POST',
-      ...(pet ? { body: JSON.stringify({ pet }) } : {}),
+      ...(pet || expectPointsFree ? { body: JSON.stringify({ pet, expect_points_free: expectPointsFree }) } : {}),
     }),
     listRedemptions: (userId: number) => fetchWithAuth<RedemptionHistory[]>(`/users/${userId}/redemptions`),
     undoRedemption: (redemptionId: number) => fetchWithAuth(`/redemptions/${redemptionId}`, { method: 'DELETE' }),

@@ -80,4 +80,49 @@ test.describe('Theme and Profile', () => {
     await page.getByRole('button', { name: /sign out/i }).click();
     await expect(page).toHaveURL('/login');
   });
+
+  test('tablet preferences scope the picker and expire an inactive child session', async ({ page }) => {
+    await page.route('**/api/family/preferences', route => route.fulfill({ json: { idle_seconds: 15, color_mode: 'dark' } }));
+    await page.clock.install();
+    await page.goto('/login');
+    await expect(page.locator('[data-theme="house-dark"]').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Select profile for Emma', exact: true }).click();
+    await expect(page).toHaveURL('/');
+    await expect(page.locator('[data-theme="sunroom"][data-family-palette="house-dark"]').first()).toBeVisible();
+    await page.clock.fastForward(10_000);
+    await page.keyboard.press('Shift');
+    await page.clock.fastForward(10_000);
+    await expect(page.getByRole('button', { name: 'Done', exact: true })).toBeVisible();
+    await page.clock.fastForward(6_000);
+    await expect(page).toHaveURL('/login');
+    expect((await page.request.get('/api/auth/me')).status()).toBe(401);
+  });
+
+  for (const [name, skin] of [['Emma', 'sunroom'], ['Lily', 'tint'], ['Noah', 'blocks']]) {
+    test(`Done signs out a child without a PIN in ${skin}`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 480 });
+      await selectUser(page, name);
+      await expect(page.locator('[data-theme][data-person]').first()).toHaveAttribute('data-theme', skin);
+      const done = page.getByRole('button', { name: 'Done', exact: true });
+      await expect(done).toBeInViewport({ ratio: 1 });
+
+      await page.getByRole('link', { name: 'Rewards', exact: true }).click();
+      await expect(page).toHaveURL('/rewards');
+      await expect(done).toBeInViewport({ ratio: 1 });
+
+      await page.getByRole('link', { name: 'Week', exact: true }).click();
+      await expect(page).toHaveURL('/week');
+      await page.setViewportSize({ width: 320, height: 320 });
+      await expect.poll(() => page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        return window.scrollY;
+      })).toBeGreaterThan(0);
+      await expect(done).toBeInViewport({ ratio: 1 });
+
+      await done.click();
+      await expect(page).toHaveURL('/login');
+      await expect(page.getByRole('button', { name: `Select profile for ${name}`, exact: true })).toBeVisible();
+      expect((await page.request.get('/api/auth/me')).status()).toBe(401);
+    });
+  }
 });

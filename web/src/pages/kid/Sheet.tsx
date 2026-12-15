@@ -11,6 +11,7 @@ export interface SheetProps {
   /** Shown left of the title, e.g. a back button inside a sub-view. */
   leading?: React.ReactNode;
   className?: string;
+  keepSession?: boolean;
 }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -20,7 +21,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * on wider screens. Rendered inline (no portal) so it stays inside the
  * SkinScope and picks up the skin's tokens and dials.
  */
-export function Sheet({ title, onClose, children, leading, className }: SheetProps) {
+export function Sheet({ title, onClose, children, leading, className, keepSession }: SheetProps) {
   const { t } = useTranslation();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -69,6 +70,7 @@ export function Sheet({ title, onClose, children, leading, className }: SheetPro
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        data-idle-block={keepSession ? '' : undefined}
         tabIndex={-1}
       >
         <div className={s.grip} aria-hidden />

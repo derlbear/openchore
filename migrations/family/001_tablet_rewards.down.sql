@@ -1,0 +1,2 @@
+DROP INDEX idx_family_reward_redemptions_window;
+DROP TABLE family_reward_limits;

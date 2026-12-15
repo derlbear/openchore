@@ -104,12 +104,13 @@ const RewardForm: React.FC<{
   onSave: () => void;
   onCancel: () => void;
 }> = ({ reward, onSave, onCancel }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [name, setName] = useState(reward?.name || '');
   const [description, setDescription] = useState(reward?.description || '');
   const [icon, setIcon] = useState(reward?.icon || '');
   const [cost, setCost] = useState(reward?.cost?.toString() || '50');
   const [stock, setStock] = useState(reward?.stock?.toString() || '');
+  const [limits, setLimits] = useState(reward?.limits ?? { weekday_mask: 0, max_per_day: 0, max_per_week: 0 });
   const [shareable, setShareable] = useState(reward?.shareable ?? false);
   const [petAction, setPetAction] = useState<PetAction | ''>(reward?.pet_action ?? '');
   const initialEmoji = emojiItem(reward?.pet_item);
@@ -120,10 +121,13 @@ const RewardForm: React.FC<{
   const [emojiSlot, setEmojiSlot] = useState<PetItemSlot>((initialEmoji?.slot as PetItemSlot) ?? 'head');
   const itemValue = petItem === 'custom' ? `e:${emojiSlot}:${emoji.trim()}` : petItem;
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const weekday = new Intl.DateTimeFormat(i18n.language, { weekday: 'short', timeZone: 'UTC' });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
+    setFailed(false);
     try {
       const data = {
         name,
@@ -131,7 +135,8 @@ const RewardForm: React.FC<{
         icon,
         cost: parseInt(cost) || 0,
         stock: stock ? parseInt(stock) : undefined,
-        active: true,
+        limits,
+        active: reward?.active ?? true,
         shareable: petAction ? false : shareable,
         pet_action: petAction,
         pet_item: petAction === 'accessory' ? itemValue : petAction === 'character' ? character : undefined,
@@ -144,6 +149,7 @@ const RewardForm: React.FC<{
       onSave();
     } catch (err) {
       console.error(err);
+      setFailed(true);
     }
     setSaving(false);
   };
@@ -177,6 +183,30 @@ const RewardForm: React.FC<{
           <input className={ui.input} type="number" min="0" value={stock} onChange={e => setStock(e.target.value)} placeholder="∞" />
         </label>
       </div>
+
+      <div className={ui.field} role="group" aria-label={t('rewardLimits.days')}>
+        <span className={ui.label}>{t('rewardLimits.days')}</span>
+        <small>{t('rewardLimits.noDays')}</small>
+        <div className={ui.formRow}>
+          {[1, 2, 3, 4, 5, 6, 0].map(day => (
+            <label key={day} className={ui.check}>
+              <input type="checkbox" checked={!!(limits.weekday_mask & (1 << day))}
+                onChange={() => setLimits({ ...limits, weekday_mask: limits.weekday_mask ^ (1 << day) })} />
+              <span className={ui.checkLabel}>{weekday.format(new Date(Date.UTC(2024, 0, 7 + day)))}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+      <div className={ui.formRow}>
+        {(['max_per_day', 'max_per_week'] as const).map(key => (
+          <label key={key} className={ui.field}>
+            <span className={ui.label}>{t(`rewardLimits.${key}`)}</span>
+            <input className={ui.input} type="number" min="0" value={limits[key] || ''}
+              placeholder={t('rewardLimits.unlimited')} onChange={event => setLimits({ ...limits, [key]: Number(event.target.value) })} />
+          </label>
+        ))}
+      </div>
+      {failed && <p className={ui.msgError} role="alert">{t('rewardLimits.saveFailed')}</p>}
 
       {!petAction && (
         <label className={ui.check} title={t('admin.rewardsTab.fieldShareableTitle')}>

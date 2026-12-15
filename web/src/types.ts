@@ -281,6 +281,9 @@ export interface RewardAssignment {
 }
 
 export interface Reward {
+  limits?: RewardLimits;
+  next_available_at?: string;
+  pet_unlock?: PetUnlock;
   id: number;
   name: string;
   description: string;
@@ -297,6 +300,18 @@ export interface Reward {
   created_by: number;
   created_at: string;
   assignments?: RewardAssignment[];
+}
+
+export interface RewardLimits {
+  weekday_mask: number;
+  max_per_day: number;
+  max_per_week: number;
+}
+
+export interface PetUnlock {
+  tasks: number;
+  streak_days: number;
+  milestones: number;
 }
 
 // --- Farm pets ---

@@ -243,15 +243,16 @@ type OwnChore struct {
 }
 
 type ChoreCompletion struct {
-	ID              int64      `json:"id"`
-	ChoreScheduleID int64      `json:"chore_schedule_id"`
-	CompletedBy     int64      `json:"completed_by"`
-	Status          string     `json:"status"` // approved, pending, rejected, excused
-	PhotoURL        string     `json:"photo_url,omitempty"`
-	ApprovedBy      *int64     `json:"approved_by,omitempty"`
-	ApprovedAt      *time.Time `json:"approved_at,omitempty"`
-	CompletedAt     time.Time  `json:"completed_at"`
-	CompletionDate  string     `json:"completion_date"`
+	StreakMilestone *StreakReward `json:"-"`
+	ID              int64         `json:"id"`
+	ChoreScheduleID int64         `json:"chore_schedule_id"`
+	CompletedBy     int64         `json:"completed_by"`
+	Status          string        `json:"status"` // approved, pending, rejected, excused
+	PhotoURL        string        `json:"photo_url,omitempty"`
+	ApprovedBy      *int64        `json:"approved_by,omitempty"`
+	ApprovedAt      *time.Time    `json:"approved_at,omitempty"`
+	CompletedAt     time.Time     `json:"completed_at"`
+	CompletionDate  string        `json:"completion_date"`
 	// AIFeedback is the AI photo reviewer's note for the approving parent
 	// (or, on an excused completion, the excuse reason).
 	AIFeedback   string  `json:"ai_feedback,omitempty"`
@@ -280,20 +281,45 @@ type PointTransaction struct {
 }
 
 type Reward struct {
-	ID            int64              `json:"id"`
-	Name          string             `json:"name"`
-	Description   string             `json:"description"`
-	Icon          string             `json:"icon,omitempty"`
-	Cost          int                `json:"cost"`
-	EffectiveCost int                `json:"effective_cost"` // per-user cost (may differ from base cost)
-	Stock         *int               `json:"stock,omitempty"`
-	Active        bool               `json:"active"`
-	Shareable     bool               `json:"shareable"`
-	PetAction     string             `json:"pet_action,omitempty"` // "" or a pet-care action (feed, treat, play, accessory)
-	PetItem       string             `json:"pet_item,omitempty"`   // the accessory an "accessory" reward gives
-	CreatedBy     int64              `json:"created_by"`
-	CreatedAt     time.Time          `json:"created_at"`
-	Assignments   []RewardAssignment `json:"assignments,omitempty"`
+	PetUnlock       *PetUnlock         `json:"pet_unlock,omitempty"`
+	Limits          *RewardLimits      `json:"limits,omitempty"`
+	NextAvailableAt *time.Time         `json:"next_available_at,omitempty"`
+	ID              int64              `json:"id"`
+	Name            string             `json:"name"`
+	Description     string             `json:"description"`
+	Icon            string             `json:"icon,omitempty"`
+	Cost            int                `json:"cost"`
+	EffectiveCost   int                `json:"effective_cost"` // per-user cost (may differ from base cost)
+	Stock           *int               `json:"stock,omitempty"`
+	Active          bool               `json:"active"`
+	Shareable       bool               `json:"shareable"`
+	PetAction       string             `json:"pet_action,omitempty"` // "" or a pet-care action (feed, treat, play, accessory)
+	PetItem         string             `json:"pet_item,omitempty"`   // the accessory an "accessory" reward gives
+	CreatedBy       int64              `json:"created_by"`
+	CreatedAt       time.Time          `json:"created_at"`
+	Assignments     []RewardAssignment `json:"assignments,omitempty"`
+}
+
+const SettingPetAchievements = "family_pet_achievements"
+
+// PetUnlock lists the progress still needed for a points-free pet reward.
+type PetUnlock struct {
+	Tasks      int `json:"tasks"`
+	StreakDays int `json:"streak_days"`
+	Milestones int `json:"milestones"`
+}
+
+func (u PetUnlock) Locked() bool { return u.Tasks > 0 || u.StreakDays > 0 || u.Milestones > 0 }
+
+// RewardLimits uses Sunday as bit zero. Zero allows every weekday or removes a cap.
+type RewardLimits struct {
+	WeekdayMask int `json:"weekday_mask"`
+	MaxPerDay   int `json:"max_per_day"`
+	MaxPerWeek  int `json:"max_per_week"`
+}
+
+func (l RewardLimits) Valid() bool {
+	return l.WeekdayMask >= 0 && l.WeekdayMask <= 127 && l.MaxPerDay >= 0 && l.MaxPerWeek >= 0
 }
 
 type RewardAssignment struct {

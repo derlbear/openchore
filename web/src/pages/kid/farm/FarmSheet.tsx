@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
+import { petUnlockHint, rewardPrice, rewardWindowHint } from '../rewardAvailability';
 import { api, APIError } from '../../../api';
 import { PET_COLORS, PET_SPECIES, type Pet, type PetItem, type PetPick, type PetSpecies, type Reward, type User } from '../../../types';
 import { Sheet } from '../Sheet';
@@ -130,7 +131,7 @@ function Meter({ label, value, tone }: { label: string; value: number; tone: 'he
 }
 
 function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [rewards, setRewards] = useState<Reward[] | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(pet.name);
@@ -144,7 +145,7 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
   const loadRewards = useCallback(() => {
     api.rewards.list().then(setRewards).catch(() => setRewards([]));
   }, []);
-  useEffect(loadRewards, [loadRewards]);
+  useEffect(loadRewards, [loadRewards, data.today]);
 
   const care = (rewards ?? []).filter(r => r.pet_action && r.pet_action !== 'accessory' && !petRewardOwned(pet, r));
   const shopItems = (rewards ?? []).filter(r => r.pet_action === 'accessory' && r.pet_item && !pet.items.includes(r.pet_item));
@@ -265,19 +266,21 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
         {care.map(r => {
           const blocked = r.pet_action === 'play' && !pet.can_play;
           const short = balance < r.effective_cost;
+          const hint = rewardWindowHint(r, i18n.language, t) || petUnlockHint(r.pet_unlock, t);
           return (
             <li key={r.id}>
               <button
                 type="button"
                 className={s.careBtn}
-                disabled={blocked || short || data.redeemingId === r.id}
+                disabled={blocked || short || !!hint || data.redeemingId === r.id}
                 onClick={() => redeem(r)}
                 title={blocked ? (pet.hiding ? t('kid.farm.hint.hiding', { name: pet.name }) : t('kid.farm.tooSick', { name: pet.name })) : undefined}
               >
                 <PetRewardThumb pet={pet} reward={r} className={s.careThumb} />
                 <span className={s.careName}>{r.name}</span>
-                <span className={s.careCost}>{t('kid.rewards.cost', { count: r.effective_cost })}</span>
+                <span className={s.careCost}>{rewardPrice(r, t)}</span>
               </button>
+              {hint && <p className={k.helpLine}>{hint}</p>}
             </li>
           );
         })}
@@ -301,21 +304,25 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
           <h4 className={s.subheading}>{t('kid.farm.shop')}</h4>
           <p className={s.hint}>{t('kid.farm.tryOnHint')}</p>
           <ul className={clsx(s.careList, s.shopList)}>
-            {shopItems.map(r => (
-              <li key={r.id}>
-                <div className={clsx(s.shopItem, tryOn === r.pet_item && s.speciesOn)}>
-                  <button type="button" className={s.tryOnBtn} aria-pressed={tryOn === r.pet_item}
-                    onClick={() => setTryOn(tryOn === r.pet_item ? null : r.pet_item ?? null)}>
-                    <FarmAnimal species={pet.species} color={pet.color} mood="happy" accessory={r.pet_item} {...petPicture(pet)} className={s.careArt} />
-                    <span className={s.careName}>{r.name}</span>
-                  </button>
-                  <button type="button" className={s.buyBtn}
-                    disabled={balance < r.effective_cost || data.redeemingId === r.id} onClick={() => redeem(r)}>
-                    {t('kid.rewards.cost', { count: r.effective_cost })}
-                  </button>
-                </div>
-              </li>
-            ))}
+            {shopItems.map(r => {
+              const hint = rewardWindowHint(r, i18n.language, t) || petUnlockHint(r.pet_unlock, t);
+              return (
+                <li key={r.id}>
+                  <div className={clsx(s.shopItem, tryOn === r.pet_item && s.speciesOn)}>
+                    <button type="button" className={s.tryOnBtn} aria-pressed={tryOn === r.pet_item}
+                      onClick={() => setTryOn(tryOn === r.pet_item ? null : r.pet_item ?? null)}>
+                      <FarmAnimal species={pet.species} color={pet.color} mood="happy" accessory={r.pet_item} {...petPicture(pet)} className={s.careArt} />
+                      <span className={s.careName}>{r.name}</span>
+                    </button>
+                    <button type="button" className={s.buyBtn}
+                      disabled={balance < r.effective_cost || !!hint || data.redeemingId === r.id} onClick={() => redeem(r)}>
+                      {rewardPrice(r, t)}
+                    </button>
+                  </div>
+                  {hint && <p className={k.helpLine}>{hint}</p>}
+                </li>
+              );
+            })}
           </ul>
         </>
       )}

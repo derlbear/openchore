@@ -61,6 +61,9 @@ func setupTest(t *testing.T) *testEnv {
 	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
 		t.Fatalf("failed to run migrations: %v", err)
 	}
+	if err := migrations.UpFamily(db); err != nil {
+		t.Fatal(err)
+	}
 
 	s := store.New(db)
 	d := webhook.NewDispatcher(s)

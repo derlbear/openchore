@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../design';
@@ -55,7 +55,6 @@ function DayMark({ kind, pct }: { kind: DayKind; pct: number }) {
 interface WeekProps {
   user: User;
   data: KidData;
-  topBar: React.ReactNode;
   viewOf: (c: ScheduledChore) => ChoreView;
   tts: boolean;
   onToggle: (c: ScheduledChore, view: ChoreView) => void;
@@ -65,7 +64,7 @@ interface WeekProps {
   onOwnTasks?: (date?: string) => void;
 }
 
-export function WeekScreen({ user, data, topBar, viewOf, tts, onToggle, onPhoto, onSpeak, onOwnTasks }: WeekProps) {
+export function WeekScreen({ user, data, viewOf, tts, onToggle, onPhoto, onSpeak, onOwnTasks }: WeekProps) {
   const { t, i18n } = useTranslation();
   const [selected, setSelected] = useState(data.today);
   const dates = weekDates(data.today);
@@ -78,7 +77,6 @@ export function WeekScreen({ user, data, topBar, viewOf, tts, onToggle, onPhoto,
 
   return (
     <div className={s.week}>
-      {topBar}
       <h1 className={s.screenTitle}>{t('kid.week.title')}</h1>
 
       <div className={s.strip} role="group" aria-label={t('kid.week.days')}>

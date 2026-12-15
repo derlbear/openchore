@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import clsx from 'clsx';
-import type { PersonColor, ThemeId } from '../../design';
+import { isSkin, useSkinPalette, type PersonColor, type ThemeId } from '../../design';
 import styles from './Modal.module.css';
 
 interface ModalProps {
@@ -22,6 +22,7 @@ interface ModalProps {
   person?: PersonColor | null;
   /** Extra class on the dialog card. */
   className?: string;
+  keepSession?: boolean;
 }
 
 interface Scope {
@@ -36,12 +37,14 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([t
  * (so no ancestor can clip it) and copies the nearest `data-theme` /
  * `data-person` onto its own root, so tokens and dials still apply.
  */
-const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, maxWidth = '600px', theme, person, className }) => {
+const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, maxWidth = '600px', theme, person, className, keepSession }) => {
   const { t } = useTranslation();
   const anchorRef = useRef<HTMLSpanElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const [scope, setScope] = useState<Scope>({});
   const titleId = useId();
+  const dataTheme = theme ?? scope.theme;
+  const palette = useSkinPalette(isOpen && isSkin(dataTheme) ? dataTheme : undefined);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
@@ -97,7 +100,6 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, maxWidt
     }
   };
 
-  const dataTheme = theme ?? scope.theme;
   const dataPerson = person === undefined ? scope.person : person || undefined;
 
   return (
@@ -107,7 +109,9 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, maxWidt
         <div
           className={styles.overlay}
           data-theme={dataTheme}
+          data-family-palette={palette}
           data-person={dataPerson}
+          data-idle-block={keepSession ? '' : undefined}
           onClick={handleOverlayClick}
         >
           <div

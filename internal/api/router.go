@@ -66,6 +66,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 		r.Use(CheckOrigin(auth.OIDC.publicURL))
 
 		// Public: list users (for profile selection screen)
+		r.Get("/family/preferences", admin.FamilyPreferences)
 		r.Get("/users", users.List)
 		r.Get("/users/{id}", users.Get)
 
@@ -181,6 +182,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Delete("/triggers/{id}", triggers.Delete)
 
 				// Settings
+				r.Put("/admin/family/preferences", admin.SaveFamilyPreferences)
 				r.Get("/admin/settings/{key}", admin.GetSetting)
 				r.Put("/admin/settings/{key}", admin.SetSetting)
 

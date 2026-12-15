@@ -153,7 +153,7 @@ export function DesignSheet({ pet, reward, busy, onConfirm, onClose }: DesignShe
   };
 
   return (
-    <Sheet title={t('kid.farm.design.title')} onClose={onClose} className={s.sheet}>
+    <Sheet title={t('kid.farm.design.title')} onClose={onClose} className={s.sheet} keepSession>
       <p className={s.hint}>{t('kid.farm.design.lead')}</p>
       <div className={s.designRow}>
         <canvas
@@ -219,7 +219,7 @@ export function DesignSheet({ pet, reward, busy, onConfirm, onClose }: DesignShe
       <div className={k.sheetActions}>
         <button type="button" className={k.primaryAction} disabled={empty || busy}
           onClick={() => onConfirm({ slot, image: preview })}>
-          {t('kid.farm.pick.confirm', { count: reward.effective_cost })}
+          {reward.pet_unlock ? t('petAchievements.confirm') : t('kid.farm.pick.confirm', { count: reward.effective_cost })}
         </button>
       </div>
     </Sheet>

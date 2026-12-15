@@ -110,7 +110,7 @@ export function PhotoSheet({ chore, userId, baseUrl, onClose, onComplete }: Phot
   };
 
   return (
-    <Sheet title={alreadyCompleted ? t('kid.photo.titleAdd') : t('kid.photo.titleNeeded')} onClose={onClose}>
+    <Sheet title={alreadyCompleted ? t('kid.photo.titleAdd') : t('kid.photo.titleNeeded')} onClose={onClose} keepSession>
       <p className={s.sheetLead}>
         <strong>{chore.title}</strong>
         <span>{t('kid.photo.scanOrUpload')}</span>

@@ -64,7 +64,7 @@ export function FriendPickSheet({ pet, reward, busy, onConfirm, onClose }: Frien
       <div className={k.sheetActions}>
         <button type="button" className={k.primaryAction} disabled={!chosen || busy}
           onClick={() => onConfirm(gift ? { friend } : { link })}>
-          {t('kid.farm.pick.confirm', { count: reward.effective_cost })}
+          {reward.pet_unlock ? t('petAchievements.confirm') : t('kid.farm.pick.confirm', { count: reward.effective_cost })}
         </button>
       </div>
     </Sheet>

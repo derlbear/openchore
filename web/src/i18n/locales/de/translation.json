@@ -1094,7 +1094,40 @@
       "yourColor": "Deine Farbe"
     }
   },
+  "petAchievements": {
+    "setting": "Haustiere und Pflege ohne Belohnungspunkte",
+    "help": "Pflege ist kostenlos. Aufgaben schalten Zubehör und neue Tierarten frei. Fantasietiere gibt es nach einer Sieben-Tage-Serie oder einem Serienmeilenstein.",
+    "saved": "Haustiermodus gespeichert.",
+    "changed": "Ein Erwachsener hat den Haustiermodus geändert. Schau dir die Belohnung noch einmal an.",
+    "free": "Ohne Punkte",
+    "confirm": "Ohne Punkte einlösen",
+    "locked": "Noch gesperrt",
+    "tasks_one": "Erledige noch {{count}} Aufgabe, um das freizuschalten.",
+    "tasks_other": "Erledige noch {{count}} Aufgaben, um das freizuschalten.",
+    "streak_one": "Dir fehlt noch {{count}} Tag zur Sieben-Tage-Serie. Ein Serienmeilenstein schaltet das auch frei.",
+    "streak_other": "Dir fehlen noch {{count}} Tage zur Sieben-Tage-Serie. Ein Serienmeilenstein schaltet das auch frei."
+  },
+  "rewardLimits": {
+    "days": "Erlaubte Wochentage",
+    "noDays": "Ohne Auswahl ist jeder Tag erlaubt.",
+    "max_per_day": "Einlösungen pro Kind und Tag",
+    "max_per_week": "Einlösungen pro Kind und Woche",
+    "unlimited": "Unbegrenzt",
+    "saveFailed": "Belohnung konnte nicht gespeichert werden.",
+    "wait": "Warten",
+    "opens": "Das kannst du wieder am {{date}} einlösen."
+  },
+  "familyTablet": {
+    "title": "Familientablet",
+    "idle": "Kinder bei Inaktivität abmelden",
+    "color": "Globaler Hell- und Dunkelmodus",
+    "saved": "Tablet-Einstellungen gespeichert.",
+    "saveFailed": "Tablet-Einstellungen konnten nicht gespeichert werden.",
+    "timeout": { "0": "Deaktiviert", "15": "15 Sekunden", "20": "20 Sekunden", "30": "30 Sekunden", "60": "1 Minute", "120": "2 Minuten", "300": "5 Minuten" },
+    "mode": { "auto": "Bisherige Darstellung", "light": "Immer hell", "dark": "Immer dunkel", "system": "Nach Systemeinstellung", "time": "Nach Tageszeit (dunkel 19:30–07:00 Uhr)" }
+  },
   "kid": {
+    "finish": "Fertig",
     "chore": {
       "about": "Etwa {{time}}",
       "before": "Bis {{time}}",

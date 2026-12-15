@@ -1094,7 +1094,40 @@
       "yourColor": "Your colour"
     }
   },
+  "petAchievements": {
+    "setting": "Pets and care without spending reward points",
+    "help": "Care is free. Chores unlock accessories and new animals. A seven-day streak or a streak milestone unlocks fantasy animals.",
+    "saved": "Pet mode saved.",
+    "changed": "A grown-up changed pet mode. Check the reward again.",
+    "free": "No points needed",
+    "confirm": "Get it without points",
+    "locked": "Still locked",
+    "tasks_one": "Finish {{count}} more chore to unlock this.",
+    "tasks_other": "Finish {{count}} more chores to unlock this.",
+    "streak_one": "You need {{count}} more day for a seven-day streak. A streak milestone unlocks this too.",
+    "streak_other": "You need {{count}} more days for a seven-day streak. A streak milestone unlocks this too."
+  },
+  "rewardLimits": {
+    "days": "Allowed weekdays",
+    "noDays": "Leave all days unchecked to allow every day.",
+    "max_per_day": "Redemptions per child per day",
+    "max_per_week": "Redemptions per child per week",
+    "unlimited": "Unlimited",
+    "saveFailed": "Couldn't save the reward.",
+    "wait": "Wait",
+    "opens": "You can get this again on {{date}}."
+  },
+  "familyTablet": {
+    "title": "Family tablet",
+    "idle": "Sign children out after inactivity",
+    "color": "Household light and dark mode",
+    "saved": "Tablet settings saved.",
+    "saveFailed": "Couldn't save tablet settings.",
+    "timeout": { "0": "Off", "15": "15 seconds", "20": "20 seconds", "30": "30 seconds", "60": "1 minute", "120": "2 minutes", "300": "5 minutes" },
+    "mode": { "auto": "Keep the original appearance", "light": "Always light", "dark": "Always dark", "system": "Follow device settings", "time": "Follow time of day (dark 7:30 pm–7:00 am)" }
+  },
   "kid": {
+    "finish": "Done",
     "chore": {
       "about": "About {{time}}",
       "before": "Before {{time}}",

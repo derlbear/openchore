@@ -1,7 +1,7 @@
 // Small pieces shared by the Today, Week and Rewards screens.
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Avatar, CategoryHeader, Icon, PointsChip, catFromCategory, isPersonColor, type Cat, type IconName } from '../../design';
+import { Avatar, Button, CategoryHeader, Icon, PointsChip, catFromCategory, isPersonColor, type Cat, type IconName } from '../../design';
 import type { ScheduledChore, User } from '../../types';
 import { isDone, type ChoreView } from './choreView';
 import { ChoreItem } from './ChoreItem';
@@ -9,18 +9,19 @@ import s from './kid.module.css';
 
 export const CAT_ORDER: readonly Cat[] = ['essential', 'daily', 'bonus', 'optional'];
 
-/** The row at the top of every personal screen: me (opens settings), Manage, balance. */
-export function TopBar({ user, balance, onMe, onManage }: {
+/** The shared header for Today, Week and Rewards. */
+export function TopBar({ user, balance, onMe, onManage, onFinish }: {
   user: User;
   balance: number;
   onMe: () => void;
   /** Grown-ups only: jump to the admin screens. */
   onManage?: () => void;
+  onFinish?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const weekday = new Date().toLocaleDateString(i18n.language, { weekday: 'long' });
   return (
-    <div className={s.topbar}>
+    <header className={onFinish ? `${s.topbar} ${s.stickyTopbar}` : s.topbar}>
       <button type="button" className={s.me} onClick={onMe} aria-label={t('kid.me.open', { name: user.name })}>
         <Avatar name={user.name} color={isPersonColor(user.color) ? user.color : null} src={user.avatar_url || null} />
         <span className={s.meDay}>{weekday}</span>
@@ -33,8 +34,11 @@ export function TopBar({ user, balance, onMe, onManage }: {
           </button>
         )}
         <PointsChip points={balance} />
+        {onFinish && (
+          <Button className={s.finish} icon="check" onClick={onFinish}>{t('kid.finish')}</Button>
+        )}
       </div>
-    </div>
+    </header>
   );
 }
 

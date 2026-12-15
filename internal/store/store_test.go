@@ -50,6 +50,9 @@ func setupStoreWithDB(t *testing.T) (*store.Store, *sql.DB) {
 	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
 		t.Fatalf("failed to run migrations: %v", err)
 	}
+	if err := migrations.UpFamily(db); err != nil {
+		t.Fatal(err)
+	}
 
 	t.Cleanup(func() { db.Close() })
 	return store.New(db), db
@@ -2621,14 +2624,14 @@ func TestApproveCompletionWithoutApprover(t *testing.T) {
 		t.Fatalf("CompleteChore: %v", err)
 	}
 
-	if err := s.ApproveCompletionAndCreditPoints(ctx, cc.ID, nil, 5); err != nil {
+	if _, err := s.ApproveCompletionAndCreditPoints(ctx, cc.ID, nil, 5); err != nil {
 		t.Fatalf("approve: %v", err)
 	}
 	got, _ := s.GetCompletion(ctx, cc.ID)
 	if got.Status != model.StatusApproved || got.ApprovedBy != nil {
 		t.Errorf("expected approved with no approver, got %+v", got)
 	}
-	if err := s.ApproveCompletionAndCreditPoints(ctx, cc.ID, nil, 5); !errors.Is(err, store.ErrNotPending) {
+	if _, err := s.ApproveCompletionAndCreditPoints(ctx, cc.ID, nil, 5); !errors.Is(err, store.ErrNotPending) {
 		t.Errorf("expected ErrNotPending on a second approval, got %v", err)
 	}
 }

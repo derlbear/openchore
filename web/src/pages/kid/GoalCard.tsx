@@ -77,6 +77,7 @@ interface GoalCardProps {
   transactions: PointTransaction[];
   busy: boolean;
   redeeming: boolean;
+  redeemBlocked?: string;
   onRedeem: () => void;
   onContribute: (amount: string) => Promise<boolean>;
   onAutoSave: (percent: number) => void;
@@ -84,7 +85,7 @@ interface GoalCardProps {
 }
 
 /** A savings goal (personal) or a family pot (shared), with every control. */
-export function GoalCard({ c, me, people, balance, transactions, busy, redeeming, onRedeem, onContribute, onAutoSave, onBreak }: GoalCardProps) {
+export function GoalCard({ c, me, people, balance, transactions, busy, redeeming, redeemBlocked, onRedeem, onContribute, onAutoSave, onBreak }: GoalCardProps) {
   const { t } = useTranslation();
   const p = goalProgress(c);
   const [amount, setAmount] = useState('');
@@ -179,12 +180,13 @@ export function GoalCard({ c, me, people, balance, transactions, busy, redeeming
 
       <div className={s.goalActions}>
         {p.funded && (
-          <Button onClick={onRedeem} disabled={redeeming}>{t('kid.goal.redeemNow')}</Button>
+          <Button onClick={onRedeem} disabled={redeeming || !!redeemBlocked}>{t('kid.goal.redeemNow')}</Button>
         )}
         <Button variant="quiet" onClick={onBreak} disabled={busy}>
           {p.shared ? t('kid.goal.leave') : t('kid.goal.stop')}
         </Button>
       </div>
+      {p.funded && redeemBlocked && <p className={s.rewardDesc}>{redeemBlocked}</p>}
     </article>
   );
 }

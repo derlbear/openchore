@@ -1,0 +1,8 @@
+# OpenChore Family Edition
+
+- Lokale Tests auf das notwendige Minimum reduzieren. Nur gezielte, schnelle Tests für unmittelbar geänderte Komponenten ausführen.
+- Keine vollständigen Playwright-, Go- oder Vitest-Suiten und keine Docker-Builds lokal ausführen. Aufwendige Prüfungen und vollständige Builds übernimmt GitHub Actions.
+- Keine unnötigen EXE-Dateien oder temporären Build-Artefakte erzeugen. Windows-spezifische Testprobleme dokumentieren, statt aufwendige lokale Workarounds zu entwickeln.
+- Neue Funktionen mit geeigneten automatisierten Tests absichern. Nur isolierte Testdaten und Testdatenbanken verwenden. Produktive Daten niemals verändern.
+- Veröffentlichte Migrationen niemals ändern. Änderungen additiv gestalten und die Migrationsnummern der Family Edition unabhängig von Upstream verwalten.
+- Keine persönlichen Daten oder Zugangsdaten im Repository speichern.

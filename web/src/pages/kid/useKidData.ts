@@ -10,6 +10,7 @@ import type {
 } from '../../types';
 import { localDateStr } from '../../utils';
 import { siblingTook } from '../../choreRules';
+import { petUnlockHint, rewardWindowHint } from './rewardAvailability';
 
 export interface ToggleResult {
   /** The chore was finished (show the celebration). */
@@ -19,7 +20,7 @@ export interface ToggleResult {
 }
 
 export function useKidData(user: User | null, opts: { week: boolean; rewards: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const userId = user?.id;
   const [today, setToday] = useState(() => localDateStr(new Date()));
   const [chores, setChores] = useState<ScheduledChore[] | null>(null);
@@ -112,7 +113,7 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
   useEffect(() => { loadChores(); }, [loadChores]);
   useEffect(() => { loadExtras(); }, [loadExtras]);
   useEffect(() => { if (opts.week) loadWeek(); }, [opts.week, loadWeek]);
-  useEffect(() => { if (opts.rewards) loadRewards(); }, [opts.rewards, loadRewards]);
+  useEffect(() => { if (opts.rewards) loadRewards(); }, [opts.rewards, loadRewards, today]);
   // Family pots show each contributor in their colour: the profile list is
   // public and carries everyone's colour key.
   const hasPot = !!points?.active_commitments.some(c => c.pool);
@@ -224,7 +225,7 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
     if (commitment && !funded) return false;
     setRedeemingId(reward.id);
     try {
-      await api.rewards.redeem(reward.id, pet);
+      await api.rewards.redeem(reward.id, pet, !!reward.pet_unlock);
       setRedeemedId(reward.id);
       // Pet care shows the animal's reaction instead.
       if (!reward.pet_action) showToast(t('kid.rewards.redeemedToast', { name: reward.name }));
@@ -233,12 +234,21 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
       return true;
     } catch (e) {
       console.error('Redeem error:', e);
-      showToast(e instanceof APIError ? e.message : t('kid.errors.redemptionFailed'));
+      const restriction = e instanceof APIError && (
+        rewardWindowHint(e.data ?? {}, i18n.language, t) || petUnlockHint(e.data?.pet_unlock, t) ||
+        (e.data?.code === 'pet_mode_changed' && t('petAchievements.changed'))
+      );
+      if (restriction) {
+        showToast(restriction);
+        await loadRewards();
+      } else {
+        showToast(e instanceof APIError ? e.message : t('kid.errors.redemptionFailed'));
+      }
       return false;
     } finally {
       setRedeemingId(null);
     }
-  }, [points, commitmentFor, showToast, loadExtras, loadRewards, t]);
+  }, [points, commitmentFor, showToast, loadExtras, loadRewards, t, i18n.language]);
 
   const saveToward = useCallback(async (reward: Reward) => {
     if (!points) return;

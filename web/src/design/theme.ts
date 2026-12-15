@@ -53,8 +53,14 @@ export interface HouseThemeInput {
 export function resolveHouseTheme({ mode, persistent, prefersDark, now }: HouseThemeInput): HouseTheme {
   if (mode === 'light') return 'house';
   if (mode === 'dark') return 'house-dark';
-  if (persistent) return prefersDark ? 'house-dark' : 'house';
+  if (mode === 'system' || (mode === 'auto' && persistent)) return prefersDark ? 'house-dark' : 'house';
   return isScheduledDark(now) ? 'house-dark' : 'house';
+}
+
+/** Use the shared palette for the opposite brightness while keeping the skin's dials. */
+export function alternateSkinPalette(skin: Skin | undefined, mode: HouseMode, house: HouseTheme): HouseTheme | undefined {
+  if (!skin || mode === 'auto' || (skin === 'tint') === (house === 'house-dark')) return undefined;
+  return house;
 }
 
 /** Milliseconds until the next wall-clock minute, for re-evaluating the schedule. */

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { Icon, resolveChoreIcon } from '../../design';
@@ -14,6 +14,7 @@ import { ReactingAnimal, reactionLine, type ReactionEvent } from './farm/PetReac
 import { Sheet } from './Sheet';
 import { needsPick, petRewardOwned } from './farm/petLook';
 import { PetRewardThumb } from './farm/PetRewardThumb';
+import { petUnlockHint, rewardPrice, rewardWindowHint } from './rewardAvailability';
 import fs from './farm/petSheet.module.css';
 import s from './kid.module.css';
 
@@ -25,13 +26,12 @@ const rewardIcon = (icon?: string) => {
 interface RewardsProps {
   user: User;
   data: KidData;
-  topBar: React.ReactNode;
   onRedeemed: () => void;
   /** Open the family farm (adopt / care). */
   onFarm?: () => void;
 }
 
-export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: RewardsProps) {
+export function RewardsScreen({ user, data, onRedeemed, onFarm }: RewardsProps) {
   const { t, i18n } = useTranslation();
   const balance = data.points?.balance ?? 0;
   const committed = data.points?.committed ?? 0;
@@ -68,6 +68,8 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
     const funded = committedTo && saved >= target;
     const canAfford = !shared && balance >= reward.effective_cost;
     const outOfStock = reward.stock != null && reward.stock <= 0;
+    const opens = rewardWindowHint(reward, i18n.language, t);
+    const locked = petUnlockHint(reward.pet_unlock, t);
     const redeeming = data.redeemingId === reward.id;
     const redeemed = data.redeemedId === reward.id;
     const savingToward = data.savingTowardId === reward.id;
@@ -76,10 +78,12 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
     const showSaveToward = reward.pet_action ? false : shared
       ? !committedTo && !outOfStock
       : !committedTo && !hasPersonalGoal && reward.effective_cost > balance && !outOfStock;
-    const redeemEnabled = !petBlocked && (shared ? funded : committedTo ? funded : canAfford);
+    const redeemEnabled = !opens && !locked && !petBlocked && (shared ? funded : committedTo ? funded : canAfford);
     const label = redeemed ? t('kid.rewards.redeemed')
       : redeeming ? t('kid.rewards.redeeming')
       : outOfStock ? t('kid.rewards.gone')
+      : opens ? t('rewardLimits.wait')
+      : locked ? t('petAchievements.locked')
     : petBlocked ? t('kid.farm.notNow')
       : committedTo ? (funded ? t('kid.rewards.redeem') : t('kid.rewards.progress', { saved, target }))
       : canAfford ? t('kid.rewards.redeem')
@@ -99,8 +103,10 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
             {committedTo && !shared && <span className={s.tag}>{t('kid.rewards.goalTag')}</span>}
           </h3>
           {reward.description && <p className={s.rewardDesc}>{reward.description}</p>}
+          {opens && <p className={s.rewardDesc}>{opens}</p>}
+          {locked && <p className={s.rewardDesc}>{locked}</p>}
           <p className={s.rewardMeta}>
-            <span className={s.cost}><Icon name="star" fill />{t('kid.rewards.cost', { count: reward.effective_cost })}</span>
+            <span className={s.cost}>{!reward.pet_unlock && <Icon name="star" fill />}{rewardPrice(reward, t)}</span>
             {reward.stock != null && <span>{t('kid.rewards.stock', { count: reward.stock })}</span>}
           </p>
         </div>
@@ -133,7 +139,6 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
   return (
     <div className={s.rewards}>
       <div className={s.rewardsSide}>
-        {topBar}
         <h1 className={s.screenTitle}>{t('kid.rewards.title')}</h1>
         <div className={s.balance}>
           <span className={s.balanceNum}>
@@ -157,6 +162,7 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
                 transactions={data.points?.transactions ?? []}
                 busy={data.busyGoals.has(c.id)}
                 redeeming={data.redeemingId === c.reward_id}
+                redeemBlocked={rewardWindowHint(rewards?.find(r => r.id === c.reward_id) ?? {}, i18n.language, t)}
                 onRedeem={() => {
                   const r = rewards?.find(x => x.id === c.reward_id);
                   if (r) redeem(r);

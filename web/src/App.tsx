@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './AuthContext';
-import { api } from './api';
+import { api, hasPendingMutation } from './api';
+import { useFamilyPreferences } from './FamilyPreferences';
 import { claimAutoSignIn } from './signInRedirect';
 import { ProfileSelection } from './pages/ProfileSelection';
 import { Dashboard } from './pages/Dashboard';
@@ -15,6 +16,11 @@ import { useIdleRedirect } from './hooks/useIdleRedirect';
 // gate so it works without the API; the import is dropped from prod builds.
 const DesignGallery = import.meta.env.DEV ? React.lazy(() => import('./design/gallery/DesignGallery')) : null;
 const IDLE_EXEMPT = import.meta.env.DEV ? ['/setup', '/upload', '/design'] : ['/setup', '/upload'];
+
+function editingOrUploading() {
+  return hasPendingMutation() || !!document.querySelector('[data-idle-block]') ||
+    !!document.activeElement?.matches('textarea, select, [contenteditable="true"], input:not([type="checkbox"]):not([type="radio"])');
+}
 
 // Screens only a parent (or first-run setup) opens load on demand, so a kid's
 // tablet doesn't download and parse the whole Manage console to show the picker.
@@ -50,16 +56,23 @@ const SignedOut: React.FC = () => {
   }, [redirect, provider, location.pathname, location.search]);
 
   if (redirect) return null;
-  return <Navigate to={signInOptions.start_page === 'wall' ? '/ambient' : '/login'} replace />;
+  return <Navigate to={!signedOutHere && signInOptions.start_page === 'wall' ? '/ambient' : '/login'} replace />;
 };
 
 export const App: React.FC = () => {
   const { user, session, isLoading, signOut } = useAuth();
+  const { preferences } = useFamilyPreferences();
   const location = useLocation();
   // Shared-device (tap/PIN) sessions end after a few idle minutes and the
   // tablet falls back to the wall display. Personal-device (OIDC) sessions
   // persist.
-  useIdleRedirect('/ambient', IDLE_EXEMPT, { onIdle: signOut, disabled: !!session?.persistent });
+  const child = user?.role === 'child';
+  useIdleRedirect(child ? '/login' : '/ambient', IDLE_EXEMPT, {
+    onIdle: signOut,
+    disabled: !user || (!child && !!session?.persistent),
+    timeout: child ? preferences.idle_seconds * 1000 : undefined,
+    isBlocked: child ? editingOrUploading : undefined,
+  });
   // Fetch Manage and Reports in the background once a parent is in. Router
   // navigations are transitions, so a screen still loading would leave the
   // old one up under the new URL; prefetched, they open at once.

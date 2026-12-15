@@ -54,7 +54,7 @@ export function PetLookSheet({ pet, reward, busy, onConfirm, onClose }: PetLookS
 
       <div className={k.sheetActions}>
         <button type="button" className={k.primaryAction} disabled={unchanged || busy} onClick={() => onConfirm({ species, color })}>
-          {t('kid.farm.pick.confirm', { count: reward.effective_cost })}
+          {reward.pet_unlock ? t('petAchievements.confirm') : t('kid.farm.pick.confirm', { count: reward.effective_cost })}
         </button>
       </div>
     </Sheet>

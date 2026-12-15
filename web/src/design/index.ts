@@ -21,6 +21,6 @@ export { DayProgress, type DayProgressProps, type DayProgressItem } from './DayP
 export { TabBar, TABS, type TabBarProps, type TabLinkProps } from './TabBar';
 export { Celebration, type CelebrationProps } from './Celebration';
 export {
-  SkinScope, HouseScope, useHouseTheme, usePrefersDark, useMinuteClock,
+  SkinScope, HouseScope, useHouseTheme, useSkinPalette, usePrefersDark, useMinuteClock,
   type SkinScopeProps, type HouseScopeProps,
 } from './Scopes';

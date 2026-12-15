@@ -14,6 +14,7 @@ import fp from './FarmPetsSection.module.css';
 export const FarmPetsSection: React.FC = () => {
   const { t, i18n } = useTranslation();
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [achievements, setAchievements] = useState(false);
   const [pets, setPets] = useState<Pet[]>([]);
   const [graves, setGraves] = useState<PetGrave[]>([]);
   // Pet deaths: 0 = animals never die; otherwise days in a row sick.
@@ -25,6 +26,7 @@ export const FarmPetsSection: React.FC = () => {
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const load = useCallback(() => {
+    api.admin.getSetting('family_pet_achievements').then(result => setAchievements(result.value === 'true')).catch(() => {});
     api.pets.farm().then(f => {
       setEnabled(f.enabled);
       setPets(f.pets);
@@ -124,6 +126,19 @@ export const FarmPetsSection: React.FC = () => {
     setSaving(false);
   };
 
+  const toggleAchievements = async (on: boolean) => {
+    setSaving(true);
+    try {
+      await api.admin.setSetting('family_pet_achievements', String(on));
+      setAchievements(on);
+      setMessage({ type: 'success', text: t('petAchievements.saved') });
+    } catch {
+      setMessage({ type: 'error', text: t('admin.settingsTab.pets.failed') });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <section className={clsx(ui.card, ui.section)}>
       <h3 className={ui.sectionTitle}>{t('admin.settingsTab.pets.title')}</h3>
@@ -139,6 +154,11 @@ export const FarmPetsSection: React.FC = () => {
       </label>
       {enabled && (
         <div className={fp.deaths}>
+          <label className={ui.check}>
+            <input type="checkbox" checked={achievements} disabled={saving} onChange={e => toggleAchievements(e.target.checked)} />
+            <span className={ui.checkLabel}>{t('petAchievements.setting')}</span>
+          </label>
+          <p className={ui.help}>{t('petAchievements.help')}</p>
           <label className={ui.check}>
             <input
               type="checkbox"

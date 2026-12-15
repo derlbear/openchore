@@ -539,11 +539,16 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 				if user != nil && user.Role == "admin" && existing.Status == model.StatusPending {
+					milestone, err := h.store.ApproveCompletionAndCreditPoints(r.Context(), existing.ID, &approverID, 0)
+					if err != nil {
+						writeError(w, http.StatusInternalServerError, "failed to approve completion")
+						return
+					}
 					existing.Status = model.StatusApproved
 					existing.ApprovedBy = &approverID
 					now := time.Now()
 					existing.ApprovedAt = &now
-					_ = h.store.UpdateCompletionStatus(r.Context(), existing.ID, model.StatusApproved, approverID)
+					h.notifyStreakMilestone(milestone, existing.CompletedBy, req.CompletionDate)
 				}
 				if existing.Status == model.StatusApproved {
 					// Bonus chores that were originally credited 0 points (because
@@ -577,10 +582,6 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 								}
 							}
 						}
-					}
-					// Recalculate streak after revival
-					if err := h.store.RecalculateStreak(r.Context(), existing.CompletedBy, req.CompletionDate); err != nil {
-						log.Printf("error recalculating streak for user %d: %v", existing.CompletedBy, err)
 					}
 				}
 				// Note: we intentionally do NOT fire EventChoreCompleted on
@@ -689,14 +690,8 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 			h.creditPendingBonusPoints(r.Context(), completedBy, req.CompletionDate)
 		}
 
-		// Recalculate streak
-		if err := h.store.RecalculateStreak(r.Context(), completedBy, req.CompletionDate); err != nil {
-			log.Printf("error recalculating streak for user %d: %v", completedBy, err)
-		}
-	}
-
-	if status == model.StatusApproved {
 		h.finishFCFS(r.Context(), schedule, chore, completion, pts)
+		h.notifyStreakMilestone(completion.StreakMilestone, completedBy, req.CompletionDate)
 	}
 
 	// Fire webhook
@@ -860,7 +855,7 @@ func (h *ChoreHandler) uncomplete(r *http.Request, scheduleID int64, dateStr str
 			continue
 		}
 		recalculated[uid] = true
-		if err := h.store.RecalculateStreak(r.Context(), uid, dateStr); err != nil {
+		if err := h.store.RecalculateStreak(r.Context(), uid, time.Now().Format(model.DateFormat)); err != nil {
 			log.Printf("error recalculating streak for user %d: %v", uid, err)
 		}
 	}
@@ -960,7 +955,8 @@ func (h *ChoreHandler) approveCompletion(ctx context.Context, completion *model.
 		}
 	}
 
-	if err := h.store.ApproveCompletionAndCreditPoints(ctx, completion.ID, approverID, pts); err != nil {
+	milestone, err := h.store.ApproveCompletionAndCreditPoints(ctx, completion.ID, approverID, pts)
+	if err != nil {
 		return err
 	}
 
@@ -973,12 +969,9 @@ func (h *ChoreHandler) approveCompletion(ctx context.Context, completion *model.
 		h.creditPendingBonusPoints(ctx, completion.CompletedBy, completion.CompletionDate)
 	}
 
-	if err := h.store.RecalculateStreak(ctx, completion.CompletedBy, completion.CompletionDate); err != nil {
-		log.Printf("error recalculating streak for user %d: %v", completion.CompletedBy, err)
-	}
-
 	// A first-come chore that waited for approval is taken now.
 	h.finishFCFS(ctx, schedule, chore, completion, pts)
+	h.notifyStreakMilestone(milestone, completion.CompletedBy, completion.CompletionDate)
 
 	userName := ""
 	if u, _ := h.store.GetUser(ctx, completion.CompletedBy); u != nil {
@@ -1293,6 +1286,7 @@ func (h *ChoreHandler) Excuse(w http.ResponseWriter, r *http.Request) {
 			h.creditPendingBonusPoints(r.Context(), schedule.AssignedTo, req.Date)
 		}
 	}
+	h.notifyStreakMilestone(completion.StreakMilestone, completion.CompletedBy, req.Date)
 
 	h.dispatcher.Fire("chore.excused", map[string]any{
 		"schedule_id":     scheduleID,

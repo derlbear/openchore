@@ -181,24 +181,23 @@ export const KidApp: React.FC = () => {
 
   if (!user) return null;
 
-  const topBar = (
-    <TopBar
-      user={user}
-      balance={data.points?.balance ?? 0}
-      onMe={() => setMeOpen(true)}
-      onManage={isAdmin ? toManage : undefined}
-    />
-  );
   const onOwnTasks = (date?: string) => setOwnTasks({ date });
-  const shared = { user, data, topBar, viewOf, tts, onToggle, onPhoto: setPhotoChore, onSpeak: speakOrPlay, onOwnTasks };
+  const shared = { user, data, viewOf, tts, onToggle, onPhoto: setPhotoChore, onSpeak: speakOrPlay, onOwnTasks };
 
   return (
     <SkinScope skin={skin} color={color} className={s.root}>
       <main className={s.main}>
+        <TopBar
+          user={user}
+          balance={data.points?.balance ?? 0}
+          onMe={() => setMeOpen(true)}
+          onManage={isAdmin ? toManage : undefined}
+          onFinish={user.role === 'child' ? logout : undefined}
+        />
         <Routes>
           <Route index element={<TodayScreen {...shared} now={now} onFarm={() => setFarmOpen(true)} onBoard={() => setBoardOpen(true)} />} />
           <Route path="week" element={<WeekScreen {...shared} />} />
-          <Route path="rewards" element={<RewardsScreen user={user} data={data} topBar={topBar} onRedeemed={playComplete} onFarm={() => setFarmOpen(true)} />} />
+          <Route path="rewards" element={<RewardsScreen user={user} data={data} onRedeemed={playComplete} onFarm={() => setFarmOpen(true)} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

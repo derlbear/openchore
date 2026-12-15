@@ -41,6 +41,9 @@ func main() {
 	if err := runMigrations(db); err != nil {
 		log.Fatalf("failed to run migrations: %v", err)
 	}
+	if err := migrations.UpFamily(db); err != nil {
+		log.Fatalf("failed to run Family Edition migrations: %v", err)
+	}
 
 	s := store.New(db)
 
