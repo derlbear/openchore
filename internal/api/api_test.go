@@ -39,8 +39,12 @@ type testEnv struct {
 
 func setupTest(t *testing.T) *testEnv {
 	t.Helper()
+	return setupTestDSN(t, ":memory:?_foreign_keys=on&_busy_timeout=5000")
+}
 
-	db, err := sql.Open("sqlite", ":memory:?_foreign_keys=on&_busy_timeout=5000")
+func setupTestDSN(t *testing.T, dsn string) *testEnv {
+	t.Helper()
+	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		t.Fatalf("failed to open db: %v", err)
 	}

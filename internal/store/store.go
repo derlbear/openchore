@@ -35,6 +35,11 @@ func New(db *sql.DB) *Store {
 	return &Store{db: db}
 }
 
+// ConfigConnection reserves the SQLite connection for configuration snapshots and imports.
+func (s *Store) ConfigConnection(ctx context.Context) (*sql.Conn, error) {
+	return s.db.Conn(ctx)
+}
+
 // --- Users ---
 
 // CreateUser inserts a user. A user without a colour gets the next free

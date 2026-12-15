@@ -5,6 +5,15 @@ import type { PetMode, PetPointsAccount } from './types';
 
 const API_BASE = '/api';
 
+export type ConfigImportMode = 'update' | 'add';
+export type ConfigImportChange = {
+  path: string;
+  status: 'new' | 'changed' | 'unchanged' | 'conflict';
+  code?: string;
+};
+export type ConfigImportPreview = { token?: string; changes: ConfigImportChange[] };
+type ConfigImportInput = { yaml: string; sections: string[]; mode: ConfigImportMode };
+
 // Resize images client-side before uploading to avoid Nginx body size limits
 // and reduce upload time on mobile. Returns a JPEG file ≤ maxDim on longest side.
 function resizeImage(file: File, maxDim: number): Promise<File> {
@@ -448,6 +457,14 @@ export const api = {
       if (!resp.ok) throw new Error('export failed');
       return resp.blob();
     },
+    previewConfigImport: (input: ConfigImportInput) =>
+      fetchWithAuth<ConfigImportPreview>('/admin/import-config/preview', {
+        method: 'POST', body: JSON.stringify(input),
+      }),
+    confirmConfigImport: (input: ConfigImportInput, token: string) =>
+      fetchWithAuth<ConfigImportPreview>('/admin/import-config/confirm', {
+        method: 'POST', body: JSON.stringify({ ...input, token }),
+      }),
   },
   setup: (data: { parent: { name: string; pin: string; color?: string }; children: { name: string; theme: string; color?: string }[]; chores: { title: string; icon: string; category: string; points_value: number }[] }) =>
     fetchPublic<{ admin: User; children: User[] }>('/setup', {

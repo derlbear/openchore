@@ -228,8 +228,10 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Post("/admin/streak-rewards", streaks.CreateReward)
 				r.Delete("/admin/streak-rewards/{id}", streaks.DeleteReward)
 
-				// Config export
+				// Configuration transfer
 				r.Get("/admin/export-config", admin.ExportConfig)
+				r.Post("/admin/import-config/preview", admin.PreviewConfigImport)
+				r.Post("/admin/import-config/confirm", admin.ConfirmConfigImport)
 
 				// Reports
 				r.Get("/admin/reports", reports.GetReports)

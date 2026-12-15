@@ -38,6 +38,9 @@ func setupStore(t *testing.T) *store.Store {
 	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
 		t.Fatalf("migrations: %v", err)
 	}
+	if err := migrations.UpFamily(db); err != nil {
+		t.Fatal(err)
+	}
 	return store.New(db)
 }
 

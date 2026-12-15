@@ -2,11 +2,11 @@ package api
 
 import (
 	"encoding/json"
+	"github.com/liftedkilt/openchore/internal/config"
 	"net/http"
-	"slices"
 )
 
-const familyPreferencesKey = "family_tablet_preferences"
+const familyPreferencesKey = config.TabletSetting
 
 type familyPreferences struct {
 	IdleSeconds int    `json:"idle_seconds"`
@@ -29,8 +29,7 @@ func (h *AdminHandler) SaveFamilyPreferences(w http.ResponseWriter, r *http.Requ
 		ColorMode   string `json:"color_mode"`
 	}
 	if decodeJSON(r, &req) != nil || req.IdleSeconds == nil ||
-		!slices.Contains([]int{0, 15, 20, 30, 60, 120, 300}, *req.IdleSeconds) ||
-		!slices.Contains([]string{"auto", "light", "dark", "system", "time"}, req.ColorMode) {
+		!config.ValidIdleSeconds(*req.IdleSeconds) || !config.ValidColorMode(req.ColorMode) {
 		writeError(w, http.StatusBadRequest, "invalid family preferences")
 		return
 	}

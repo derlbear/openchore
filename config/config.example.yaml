@@ -1,7 +1,8 @@
 # OpenChore Configuration
 # Copy this file to config.yaml and customize for your family.
-# The config is applied only when the database is empty (first boot).
-# To re-apply, use ./redeploy.sh --wipe to clear the database.
+# This file seeds an empty database on first boot. To merge configuration into
+# a running household, use Manage > Settings > Import & export configuration.
+# The administrator preview shows changes before a database backup and import.
 
 # Admins (parents) manage the household and can also be assigned chores,
 # earn points and redeem rewards. Every admin needs a PIN (4-8 digits) or a
@@ -283,6 +284,10 @@ rewards:
   - name: "Movie Night Pick"
     icon: "🎬"
     cost: 75
+    limits:
+      allowed_days: [fri, sat, sun] # [] allows every day; weekday shortcuts also work
+      max_per_day: 1               # 0 is unlimited
+      max_per_week: 2              # 0 is unlimited; weeks start on Monday
   - name: "New Book"
     icon: "📚"
     cost: 150
@@ -290,6 +295,20 @@ rewards:
     icon: "🎉"
     cost: 30
     stock: 3
+
+  # Optional custom farm rewards. When farm.enabled is true, OpenChore fills in
+  # missing starter actions and items. These custom prices take precedence.
+  # - name: "Wash my animal"
+  #   icon: "🫧"
+  #   pet_action: wash
+  #   cost: 5
+  #   assignments:                 # Optional per-profile offer and price
+  #     - assign_to: Emma
+  #       cost: 4                  # null uses the regular reward price
+  # - name: "Straw hat"
+  #   pet_action: accessory
+  #   pet_item: straw_hat
+  #   cost: 25
 
 streak_rewards:
   - days: 3
@@ -306,6 +325,17 @@ streak_rewards:
     label: "Monthly Master!"
 
 settings: {}
+
+# Family tablet, including the profile picker.
+# family_tablet:
+#   idle_seconds: 30               # 0, 15, 20, 30, 60, 120, or 300
+#   color_mode: system              # auto, light, dark, system, or time
+
+# Farm configuration and currency.
+# farm:
+#   enabled: true                  # false hides the farm and pauses pet points
+#   mode: separate                 # classic, separate, or progress
+#   death_days: 0                  # 0 disables pet deaths; otherwise 2–60
 
 # Optional AI behaviour. Which model and speech servers to use is set under
 # Admin > Settings > AI connections, or in the environment (AI_BASE_URL,

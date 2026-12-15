@@ -459,9 +459,9 @@ func allTools() []*Tool {
 			"color_mode":   enum("auto keeps the original appearance; system follows the device; time follows the time of day.", "auto", "light", "dark", "system", "time"),
 		}})
 	add(endpoint{name: "export_config", title: "Export configuration", readOnly: true,
-		desc:   "The household's setup as config.yaml text: a readable backup of people, chores, schedules, rewards and settings.",
+		desc:   "The household's setup as config.yaml text, including people, chores, schedules, rewards, farm and tablet settings.",
 		method: http.MethodGet, path: "/admin/export-config", query: []string{"sections"},
-		props: map[string]any{"sections": str("Comma-separated subset of users,chores,rewards,streak_rewards,settings.")}})
+		props: map[string]any{"sections": str("Comma-separated subset of users,chores,rewards,streak_rewards,farm,settings.")}})
 
 	// ---- Integrations: webhooks and API tokens ----
 	add(endpoint{name: "list_webhooks", title: "List webhooks", readOnly: true,

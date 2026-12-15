@@ -596,6 +596,8 @@ func TestMCPRejectsCrossOriginCookie(t *testing.T) {
 // used by some tool or listed here with the reason it isn't.
 func TestMCPCoversAPI(t *testing.T) {
 	notTools := map[string]string{
+		"POST /admin/import-config/preview": "interactive configuration transfer requires an administrator session",
+		"POST /admin/import-config/confirm": "requires an administrator session and confirmation of an exact preview",
 		// Signing in is a browser flow; the MCP connection uses an API token.
 		"POST /auth/login": "sign-in", "POST /auth/logout": "sign-in", "POST /auth/logout-everywhere": "sign-in",
 		"GET /auth/providers": "sign-in", "GET /auth/options": "sign-in",

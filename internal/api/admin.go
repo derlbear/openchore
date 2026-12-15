@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -102,14 +103,18 @@ func (h *AdminHandler) SetSetting(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AdminHandler) ExportConfig(w http.ResponseWriter, r *http.Request) {
-	allSections := []string{"users", "chores", "rewards", "streak_rewards", "settings"}
-	sections := allSections
+	sections := config.Sections()
 	if q := r.URL.Query().Get("sections"); q != "" {
 		sections = strings.Split(q, ",")
 	}
 
 	cfg, err := config.Export(r.Context(), h.store, sections)
 	if err != nil {
+		var field *config.FieldError
+		if errors.As(err, &field) {
+			writeJSON(w, http.StatusBadRequest, field)
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "failed to export config")
 		return
 	}
