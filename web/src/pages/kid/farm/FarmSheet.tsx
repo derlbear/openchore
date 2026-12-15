@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
-import { petUnlockHint, rewardPrice, rewardWindowHint } from '../rewardAvailability';
+import { petUnlockHint, rewardBalance, rewardName, rewardWindowHint } from '../rewardAvailability';
+import { PetPointsHistory, RewardPrice } from '../PetPoints';
 import { api, APIError } from '../../../api';
 import { PET_COLORS, PET_SPECIES, type Pet, type PetItem, type PetPick, type PetSpecies, type Reward, type User } from '../../../types';
 import { Sheet } from '../Sheet';
@@ -37,6 +38,7 @@ export function FarmSheet({ user, data, onClose }: FarmSheetProps) {
 
   return (
     <Sheet title={t('kid.farm.title')} onClose={onClose} className={s.sheet}>
+      {data.petPoints && <PetPointsHistory account={data.petPoints} />}
       <FarmScene pets={pets} graves={data.farm?.graves} meId={user.id} goalCelebrations={data.goalCelebrations} onSelect={setSelected} />
       {other && (
         <div className={s.otherCard} role="status">
@@ -77,7 +79,7 @@ function Adopt({ data }: { data: KidData }) {
   return (
     <section className={s.section} aria-labelledby="farm-adopt">
       <h3 id="farm-adopt" className={s.heading}>{t('kid.farm.adoptTitle')}</h3>
-      <p className={k.helpLine}>{t('kid.farm.adoptLead')}</p>
+      <p className={k.helpLine}>{t(data.petPoints ? 'petPoints.adoptLead' : 'kid.farm.adoptLead')}</p>
       <div className={s.species} role="radiogroup" aria-label={t('kid.farm.chooseAnimal')}>
         {PET_SPECIES.map(sp => (
           <button
@@ -141,6 +143,7 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
   const [reaction, setReaction] = useState<ReactionEvent | null>(null);
   const react = (kind: ReactionEvent['kind']) => setReaction({ kind, key: Date.now() });
   const balance = data.points?.balance ?? 0;
+  const canAfford = (reward: Reward) => (rewardBalance(reward, balance, data.petPoints?.balance) ?? -Infinity) >= reward.effective_cost;
 
   const loadRewards = useCallback(() => {
     api.rewards.list().then(setRewards).catch(() => setRewards([]));
@@ -265,7 +268,7 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
       <ul className={s.careList}>
         {care.map(r => {
           const blocked = r.pet_action === 'play' && !pet.can_play;
-          const short = balance < r.effective_cost;
+          const short = !canAfford(r);
           const hint = rewardWindowHint(r, i18n.language, t) || petUnlockHint(r.pet_unlock, t);
           return (
             <li key={r.id}>
@@ -277,10 +280,10 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
                 title={blocked ? (pet.hiding ? t('kid.farm.hint.hiding', { name: pet.name }) : t('kid.farm.tooSick', { name: pet.name })) : undefined}
               >
                 <PetRewardThumb pet={pet} reward={r} className={s.careThumb} />
-                <span className={s.careName}>{r.name}</span>
-                <span className={s.careCost}>{rewardPrice(r, t)}</span>
+                <span className={s.careName}>{rewardName(r, t)}</span>
+                <span className={s.careCost}><RewardPrice reward={r} /></span>
               </button>
-              {hint && <p className={k.helpLine}>{hint}</p>}
+              {(hint || (short && r.uses_pet_points)) && <p className={k.helpLine}>{hint || t('petPoints.insufficient')}</p>}
             </li>
           );
         })}
@@ -312,14 +315,14 @@ function MyAnimal({ pet, data }: { pet: Pet; data: KidData }) {
                     <button type="button" className={s.tryOnBtn} aria-pressed={tryOn === r.pet_item}
                       onClick={() => setTryOn(tryOn === r.pet_item ? null : r.pet_item ?? null)}>
                       <FarmAnimal species={pet.species} color={pet.color} mood="happy" accessory={r.pet_item} {...petPicture(pet)} className={s.careArt} />
-                      <span className={s.careName}>{r.name}</span>
+                      <span className={s.careName}>{rewardName(r, t)}</span>
                     </button>
                     <button type="button" className={s.buyBtn}
-                      disabled={balance < r.effective_cost || !!hint || data.redeemingId === r.id} onClick={() => redeem(r)}>
-                      {rewardPrice(r, t)}
+                      disabled={!canAfford(r) || !!hint || data.redeemingId === r.id} onClick={() => redeem(r)}>
+                      <RewardPrice reward={r} />
                     </button>
                   </div>
-                  {hint && <p className={k.helpLine}>{hint}</p>}
+                  {(hint || (!canAfford(r) && r.uses_pet_points)) && <p className={k.helpLine}>{hint || t('petPoints.insufficient')}</p>}
                 </li>
               );
             })}

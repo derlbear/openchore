@@ -19,13 +19,15 @@ const DURATION = 2600;
 /** Food / joy changes per action (keep in step with internal/pet Effect). */
 const DELTAS: Partial<Record<PetAction, { food: number; joy: number }>> = {
   feed: { food: 40, joy: 5 },
+  wash: { food: 0, joy: 15 },
   treat: { food: 15, joy: 20 },
   play: { food: -10, joy: 35 },
 };
 
-const PROP: Partial<Record<ReactionEvent['kind'], string>> = { feed: '🥕', treat: '🍎', play: '⚾' };
+const PROP: Partial<Record<ReactionEvent['kind'], string>> = { feed: '🥕', wash: '🫧', treat: '🍎', play: '⚾' };
 const BURST: Record<ReactionEvent['kind'], string[]> = {
   feed: ['✨', '😋', '💛'],
+  wash: ['🫧', '✨', '🫧'],
   treat: ['💖', '💕', '✨', '💖'],
   play: ['⭐', '✨', '💫', '🎉'],
   accessory: ['✨', '⭐', '✨', '💫'],
@@ -39,10 +41,10 @@ const BURST: Record<ReactionEvent['kind'], string[]> = {
   new_animal: ['💨', '✨', '💨', '⭐'],
 };
 const MOTION: Record<ReactionEvent['kind'], string> = {
-  feed: s.munch, treat: s.munch, play: s.hop, accessory: s.pose, design: s.pose, picture: s.poof, character: s.poof, gift: s.pose, playdate: s.hop, wear: s.pose, restyle: s.pose, new_animal: s.poof,
+  feed: s.munch, wash: s.pose, treat: s.munch, play: s.hop, accessory: s.pose, design: s.pose, picture: s.poof, character: s.poof, gift: s.pose, playdate: s.hop, wear: s.pose, restyle: s.pose, new_animal: s.poof,
 };
 const FACE: Record<ReactionEvent['kind'], FaceReaction> = {
-  feed: 'eat', treat: 'eat', play: 'play', accessory: 'love', design: 'love', picture: 'love', character: 'love', gift: 'love', playdate: 'play', wear: 'love', restyle: 'love', new_animal: 'love',
+  feed: 'eat', wash: 'love', treat: 'eat', play: 'play', accessory: 'love', design: 'love', picture: 'love', character: 'love', gift: 'love', playdate: 'play', wear: 'love', restyle: 'love', new_animal: 'love',
 };
 
 interface ReactingAnimalProps {

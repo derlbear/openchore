@@ -57,14 +57,7 @@ type PetLockedError struct{ Unlock model.PetUnlock }
 
 func (*PetLockedError) Error() string { return "pet reward is still locked" }
 
-func redeemPetAchievement(ctx context.Context, tx *sql.Tx, userID, rewardID int64, action, sendID string, stock sql.NullInt64) (*model.RewardRedemption, error) {
-	progress, err := petProgress(ctx, tx, userID)
-	if err != nil {
-		return nil, err
-	}
-	if unlock := progress.Unlock(action); unlock.Locked() {
-		return nil, &PetLockedError{Unlock: unlock}
-	}
+func redeemWithoutRewardPoints(ctx context.Context, tx *sql.Tx, userID, rewardID int64, label, sendID string, stock sql.NullInt64, petCost int) (*model.RewardRedemption, error) {
 	result, err := tx.ExecContext(ctx, `INSERT INTO reward_redemptions (reward_id, user_id, points_spent) VALUES (?, ?, 0)`, rewardID, userID)
 	if err != nil {
 		return nil, err
@@ -72,6 +65,11 @@ func redeemPetAchievement(ctx context.Context, tx *sql.Tx, userID, rewardID int6
 	id, err := result.LastInsertId()
 	if err != nil {
 		return nil, err
+	}
+	if petCost > 0 {
+		if err := spendPetPoints(ctx, tx, userID, id, petCost, label); err != nil {
+			return nil, err
+		}
 	}
 	if stock.Valid {
 		if _, err := tx.ExecContext(ctx, `UPDATE rewards SET stock = stock - 1 WHERE id = ?`, rewardID); err != nil {
@@ -81,5 +79,5 @@ func redeemPetAchievement(ctx context.Context, tx *sql.Tx, userID, rewardID int6
 	if err := markFriendSendPaid(ctx, tx, sendID, id); err != nil {
 		return nil, err
 	}
-	return &model.RewardRedemption{ID: id, RewardID: rewardID, UserID: userID}, nil
+	return &model.RewardRedemption{ID: id, RewardID: rewardID, UserID: userID, PetPointsSpent: petCost}, nil
 }

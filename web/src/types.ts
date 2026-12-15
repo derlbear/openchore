@@ -281,6 +281,7 @@ export interface RewardAssignment {
 }
 
 export interface Reward {
+	uses_pet_points?: boolean;
   limits?: RewardLimits;
   next_available_at?: string;
   pet_unlock?: PetUnlock;
@@ -316,7 +317,19 @@ export interface PetUnlock {
 
 // --- Farm pets ---
 
-export type PetAction = 'feed' | 'treat' | 'play' | 'accessory' | 'new_animal' | 'restyle' | 'design' | 'picture' | 'character' | 'gift' | 'playdate';
+export type PetAction = 'feed' | 'wash' | 'treat' | 'play' | 'accessory' | 'new_animal' | 'restyle' | 'design' | 'picture' | 'character' | 'gift' | 'playdate';
+export type PetMode = 'classic' | 'separate' | 'progress';
+
+export interface PetPointsAccount {
+  balance: number;
+  history: {
+    id: number;
+    amount: number;
+    reason: 'chore_credit' | 'chore_undo' | 'chore_restore' | 'chore_reversal' | 'redeem' | 'refund';
+    label: string;
+    created_at: string;
+  }[];
+}
 /** What a person picks when redeeming new_animal / restyle / design rewards. */
 export interface PetPick {
   species?: PetSpecies; color?: string; slot?: PetItemSlot; image?: string;
@@ -413,6 +426,7 @@ export interface PetGrave {
 }
 
 export interface Farm {
+	payment_mode?: PetMode;
   enabled: boolean;
   pets: Pet[];
   /** Animals that died; absent from older servers. */
@@ -442,6 +456,7 @@ export interface SharedCommitmentPool {
 }
 
 export interface RewardRedemption {
+	pet_points_spent?: number;
   id: number;
   reward_id: number;
   user_id: number;
@@ -538,6 +553,7 @@ export interface UserDecayConfig {
 }
 
 export interface RedemptionHistory {
+	pet_points_spent?: number;
   id: number;
   reward_name: string;
   reward_icon: string;

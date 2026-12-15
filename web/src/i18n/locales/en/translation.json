@@ -457,6 +457,7 @@
       "petAction": {
         "none": "Not a pet reward",
         "feed": "Feed (lots of food)",
+        "wash": "Wash (more joy)",
         "treat": "Treat (a little food, lots of joy)",
         "play": "Play (lots of joy)",
         "accessory": "Accessory",
@@ -1094,6 +1095,32 @@
       "yourColor": "Your colour"
     }
   },
+  "petPoints": {
+    "mode": "Farm mode",
+    "modes": {
+      "classic": "Classic points",
+      "separate": "Separate pet points",
+      "progress": "Progress mode"
+    },
+    "help": "Children earn pet points from paid chores and spend them on their animals.",
+    "title": "Pet points account",
+    "amount_one": "{{count}} pet point",
+    "amount_other": "{{count}} pet points",
+    "history": "Pet points history",
+    "empty": "Your first pet points will appear here.",
+    "insufficient": "You need more pet points for that.",
+    "wash": "Wash my animal",
+    "pausedGoal": "You now save pet points for your animal. You can stop this old goal to get your regular points back.",
+    "adoptLead": "Earn pet points by doing chores. Spend them on your animal’s care and accessories.",
+    "reasons": {
+      "chore_credit": "Chore points earned",
+      "chore_undo": "Chore undone",
+      "chore_restore": "Chore restored",
+      "chore_reversal": "Chore points reversed",
+      "redeem": "Spent on your animal",
+      "refund": "Pet points refunded"
+    }
+  },
   "petAchievements": {
     "setting": "Pets and care without spending reward points",
     "help": "Care is free. Chores unlock accessories and new animals. A seven-day streak or a streak milestone unlocks fantasy animals.",
@@ -1523,6 +1550,7 @@
         "joy": "{{sign}}{{count}} joy",
         "line": {
           "feed": "{{name}} gobbled it all up!",
+          "wash": "{{name}} is all clean!",
           "treat": "{{name}} loved the treat!",
           "play": "{{name}} had so much fun playing!",
           "accessory": "{{name}} looks amazing!",

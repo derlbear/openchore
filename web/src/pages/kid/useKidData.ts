@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, APIError } from '../../api';
 import type {
-  Farm, FriendGift, GoalCelebration, Leaderboard, Pet, PetPick, PointsData, RedemptionHistory, Reward, ScheduledChore, User, UserStreakData,
+  Farm, FriendGift, GoalCelebration, Leaderboard, Pet, PetPick, PetPointsAccount, PointsData, RedemptionHistory, Reward, ScheduledChore, User, UserStreakData,
 } from '../../types';
 import { localDateStr } from '../../utils';
 import { siblingTook } from '../../choreRules';
@@ -31,6 +31,7 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
   const [redemptions, setRedemptions] = useState<RedemptionHistory[]>([]);
   const [people, setPeople] = useState<User[]>([]);
   const [farm, setFarm] = useState<Farm | null>(null);
+  const [petPoints, setPetPoints] = useState<PetPointsAccount | null>(null);
   const [leaderboard, setLeaderboard] = useState<Leaderboard | null>(null);
   // Friend families' animals here on a playdate, treats sent today, and reached team goals.
   const [visitors, setVisitors] = useState<Pet[]>([]);
@@ -93,10 +94,12 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
       setPoints(p);
       setFarm(f);
       setLeaderboard(lb);
+      setPetPoints(f?.enabled && f.payment_mode === 'separate' && user?.role === 'child'
+        ? await api.pets.points().catch(() => null) : null);
     } catch (e) {
       console.error(e);
     }
-  }, [userId]);
+  }, [userId, user?.role]);
 
   const loadRewards = useCallback(async () => {
     if (!userId) return;
@@ -112,6 +115,21 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
 
   useEffect(() => { loadChores(); }, [loadChores]);
   useEffect(() => { loadExtras(); }, [loadExtras]);
+  useEffect(() => {
+    window.addEventListener('focus', loadExtras);
+    return () => window.removeEventListener('focus', loadExtras);
+  }, [loadExtras]);
+  const showsPetPoints = farm?.enabled && farm.payment_mode === 'separate' && user?.role === 'child';
+  useEffect(() => {
+    if (!showsPetPoints) return;
+    const timer = window.setInterval(() => {
+      api.pets.points().then(account => {
+        setPetPoints(account);
+        if (!account) void loadExtras();
+      }).catch(() => {});
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [showsPetPoints, loadExtras]);
   useEffect(() => { if (opts.week) loadWeek(); }, [opts.week, loadWeek]);
   useEffect(() => { if (opts.rewards) loadRewards(); }, [opts.rewards, loadRewards, today]);
   // Family pots show each contributor in their colour: the profile list is
@@ -217,15 +235,20 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
   /** Returns true when the reward was redeemed. */
   const redeem = useCallback(async (reward: Reward, pet?: PetPick): Promise<boolean> => {
     if (!points) return false;
-    const commitment = commitmentFor(reward.id);
+    const commitment = reward.uses_pet_points ? null : commitmentFor(reward.id);
     const funded = commitment?.pool
       ? commitment.pool.amount_saved >= commitment.pool.target_cost
       : commitment ? commitment.amount_saved >= commitment.target_cost : false;
-    if (!commitment && points.balance < reward.effective_cost) return false;
+    if (reward.uses_pet_points) {
+      if (!petPoints || petPoints.balance < reward.effective_cost) return false;
+    } else if (!commitment && points.balance < reward.effective_cost) return false;
     if (commitment && !funded) return false;
     setRedeemingId(reward.id);
     try {
-      await api.rewards.redeem(reward.id, pet, !!reward.pet_unlock);
+      const expectedMode = reward.pet_action
+        ? reward.uses_pet_points ? 'separate' : reward.pet_unlock ? 'progress' : 'classic'
+        : undefined;
+      await api.rewards.redeem(reward.id, pet, expectedMode);
       setRedeemedId(reward.id);
       // Pet care shows the animal's reaction instead.
       if (!reward.pet_action) showToast(t('kid.rewards.redeemedToast', { name: reward.name }));
@@ -236,11 +259,12 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
       console.error('Redeem error:', e);
       const restriction = e instanceof APIError && (
         rewardWindowHint(e.data ?? {}, i18n.language, t) || petUnlockHint(e.data?.pet_unlock, t) ||
-        (e.data?.code === 'pet_mode_changed' && t('petAchievements.changed'))
+        (e.data?.code === 'pet_mode_changed' && t('petAchievements.changed')) ||
+        (e.data?.code === 'insufficient_pet_points' && t('petPoints.insufficient'))
       );
       if (restriction) {
         showToast(restriction);
-        await loadRewards();
+        await Promise.all([loadRewards(), loadExtras()]);
       } else {
         showToast(e instanceof APIError ? e.message : t('kid.errors.redemptionFailed'));
       }
@@ -248,7 +272,7 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
     } finally {
       setRedeemingId(null);
     }
-  }, [points, commitmentFor, showToast, loadExtras, loadRewards, t, i18n.language]);
+  }, [points, petPoints, commitmentFor, showToast, loadExtras, loadRewards, t, i18n.language]);
 
   const saveToward = useCallback(async (reward: Reward) => {
     if (!points) return;
@@ -341,7 +365,8 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
 
   return {
     today, chores, weekChores, streak, points, rewards, redemptions, people,
-    farm, myPet: farm?.pets.find(p => p.user_id === userId) ?? null,
+    farm, petPoints: farm?.enabled && farm.payment_mode === 'separate' ? petPoints : null,
+    myPet: farm?.pets.find(p => p.user_id === userId) ?? null,
     leaderboard, visitors, gifts, goalCelebrations, farmPets,
     togglingIds, toast, showToast,
     reloadChores, refreshAll, loadRewards, loadExtras, toggle,

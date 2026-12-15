@@ -22,6 +22,7 @@ var writableSettings = map[string]bool{
 	"base_url":                   true,
 	"discord_webhook_url":        true,
 	model.SettingPetAchievements: true,
+	model.SettingPetMode:         true,
 }
 
 type AdminHandler struct {
@@ -81,7 +82,19 @@ func (h *AdminHandler) SetSetting(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid pet achievements setting")
 		return
 	}
-	if err := h.store.SetSetting(r.Context(), key, req.Value); err != nil {
+	var err error
+	if key == model.SettingPetMode {
+		switch req.Value {
+		case model.PetModeClassic, model.PetModeSeparate, model.PetModeProgress:
+			err = h.store.SetPetMode(r.Context(), req.Value)
+		default:
+			writeError(w, http.StatusBadRequest, "invalid pet mode")
+			return
+		}
+	} else {
+		err = h.store.SetSetting(r.Context(), key, req.Value)
+	}
+	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to update setting")
 		return
 	}

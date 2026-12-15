@@ -84,14 +84,20 @@ func (h *PetHandler) describe(ctx context.Context, p *model.Pet, owner *model.Us
 func (h *PetHandler) Farm(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	enabled := petsEnabled(ctx, h.store)
+	mode, err := h.store.PetMode(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to read pet mode")
+		return
+	}
 	deathDays := webhook.PetDeathDays(ctx, h.store)
 	out := map[string]any{
-		"enabled": enabled,
-		"species": model.PetSpecies,
-		"items":   model.PetItems,
-		"colors":  model.PetColors,
-		"pets":    []model.Pet{},
-		"graves":  []model.PetGrave{},
+		"enabled":      enabled,
+		"payment_mode": mode,
+		"species":      model.PetSpecies,
+		"items":        model.PetItems,
+		"colors":       model.PetColors,
+		"pets":         []model.Pet{},
+		"graves":       []model.PetGrave{},
 		// death_days: animals that end this many nights in a row sick
 		// after missed chores die (0 = never).
 		"death_days": deathDays,
@@ -138,6 +144,20 @@ func (h *PetHandler) Farm(w http.ResponseWriter, r *http.Request) {
 	}
 	out["graves"] = graves
 	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *PetHandler) Points(w http.ResponseWriter, r *http.Request) {
+	user := UserFromContext(r.Context())
+	if user == nil || user.Role != model.RoleChild {
+		writeError(w, http.StatusForbidden, "sign in to a child profile first")
+		return
+	}
+	account, err := h.store.PetPoints(r.Context(), user.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to load pet points")
+		return
+	}
+	writeJSON(w, http.StatusOK, account)
 }
 
 // requirePerson returns the signed-in person, refusing API tokens (which

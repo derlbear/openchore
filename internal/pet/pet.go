@@ -148,6 +148,8 @@ func Effect(action string) (fullness, joy int) {
 	switch action {
 	case model.PetActionFeed:
 		return 40, 5
+	case model.PetActionWash:
+		return 0, 15
 	case model.PetActionTreat:
 		return 15, 20
 	case model.PetActionPlay:

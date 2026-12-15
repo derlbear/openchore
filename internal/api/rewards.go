@@ -77,7 +77,7 @@ func (h *RewardHandler) List(w http.ResponseWriter, r *http.Request) {
 		rewards = []model.Reward{}
 	}
 	now := time.Now()
-	mode, err := h.store.GetSetting(r.Context(), model.SettingPetAchievements)
+	mode, err := h.store.PetMode(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to read pet reward mode")
 		return
@@ -108,7 +108,11 @@ func (h *RewardHandler) List(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "failed to check reward availability")
 			return
 		}
-		if rewards[i].PetAction != "" && mode == "true" {
+		if rewards[i].PetAction == "" {
+			continue
+		}
+		rewards[i].UsesPetPoints = mode == model.PetModeSeparate
+		if mode == model.PetModeProgress || (rewards[i].UsesPetPoints && rewards[i].PetAction == model.PetActionCharacter) {
 			if petProgress == nil {
 				p, err := h.store.PetProgress(r.Context(), user.ID)
 				if err != nil {
@@ -119,7 +123,9 @@ func (h *RewardHandler) List(w http.ResponseWriter, r *http.Request) {
 			}
 			unlock := petProgress.Unlock(rewards[i].PetAction)
 			rewards[i].PetUnlock = &unlock
-			rewards[i].EffectiveCost = 0
+			if mode == model.PetModeProgress {
+				rewards[i].EffectiveCost = 0
+			}
 		}
 	}
 	writeJSON(w, http.StatusOK, rewards)
@@ -332,6 +338,7 @@ func (h *RewardHandler) Redeem(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Pet              *PetChoice `json:"pet"`
 		ExpectPointsFree bool       `json:"expect_points_free"`
+		ExpectedPetMode  string     `json:"expected_pet_mode"`
 	}
 	if r.Body != nil && r.Body != http.NoBody {
 		r.Body = http.MaxBytesReader(w, r.Body, 5<<20) // room for a drawn picture
@@ -398,7 +405,10 @@ func (h *RewardHandler) Redeem(w http.ResponseWriter, r *http.Request) {
 	if choice != nil && choice.send != nil {
 		sendID = choice.send.Send.ID
 	}
-	redemption, err := h.store.RedeemRewardChecked(r.Context(), user.ID, rewardID, sendID, body.ExpectPointsFree)
+	if body.ExpectPointsFree && body.ExpectedPetMode == "" {
+		body.ExpectedPetMode = model.PetModeProgress
+	}
+	redemption, err := h.store.RedeemRewardChecked(r.Context(), user.ID, rewardID, sendID, body.ExpectedPetMode)
 	if err != nil {
 		if choice != nil {
 			choice.item = ""
@@ -406,6 +416,10 @@ func (h *RewardHandler) Redeem(w http.ResponseWriter, r *http.Request) {
 		}
 		if errors.Is(err, store.ErrPetModeChanged) {
 			writeJSON(w, http.StatusConflict, map[string]any{"error": err.Error(), "code": "pet_mode_changed"})
+			return
+		}
+		if errors.Is(err, store.ErrInsufficientPetPoints) {
+			writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"error": err.Error(), "code": "insufficient_pet_points"})
 			return
 		}
 		var unavailable *store.RewardUnavailableError
@@ -449,11 +463,12 @@ func (h *RewardHandler) Redeem(w http.ResponseWriter, r *http.Request) {
 		rewardName = reward.Name
 	}
 	h.dispatcher.Fire(webhook.EventRewardRedeemed, map[string]any{
-		"user_id":      user.ID,
-		"user_name":    user.Name,
-		"reward_id":    rewardID,
-		"reward_name":  rewardName,
-		"points_spent": redemption.PointsSpent,
+		"user_id":          user.ID,
+		"user_name":        user.Name,
+		"reward_id":        rewardID,
+		"reward_name":      rewardName,
+		"points_spent":     redemption.PointsSpent,
+		"pet_points_spent": redemption.PetPointsSpent,
 	})
 
 	writeJSON(w, http.StatusCreated, redemption)

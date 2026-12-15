@@ -281,6 +281,7 @@ type PointTransaction struct {
 }
 
 type Reward struct {
+	UsesPetPoints   bool               `json:"uses_pet_points,omitempty"`
 	PetUnlock       *PetUnlock         `json:"pet_unlock,omitempty"`
 	Limits          *RewardLimits      `json:"limits,omitempty"`
 	NextAvailableAt *time.Time         `json:"next_available_at,omitempty"`
@@ -300,7 +301,26 @@ type Reward struct {
 	Assignments     []RewardAssignment `json:"assignments,omitempty"`
 }
 
-const SettingPetAchievements = "family_pet_achievements"
+const (
+	SettingPetAchievements = "family_pet_achievements"
+	SettingPetMode         = "family_pet_mode"
+	PetModeClassic         = "classic"
+	PetModeSeparate        = "separate"
+	PetModeProgress        = "progress"
+)
+
+type PetPointsEntry struct {
+	ID        int64     `json:"id"`
+	Amount    int       `json:"amount"`
+	Reason    string    `json:"reason"`
+	Label     string    `json:"label"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type PetPointsAccount struct {
+	Balance int              `json:"balance"`
+	History []PetPointsEntry `json:"history"`
+}
 
 // PetUnlock lists the progress still needed for a points-free pet reward.
 type PetUnlock struct {
@@ -330,11 +350,12 @@ type RewardAssignment struct {
 }
 
 type RewardRedemption struct {
-	ID          int64     `json:"id"`
-	RewardID    int64     `json:"reward_id"`
-	UserID      int64     `json:"user_id"`
-	PointsSpent int       `json:"points_spent"`
-	CreatedAt   time.Time `json:"created_at"`
+	PetPointsSpent int       `json:"pet_points_spent,omitempty"`
+	ID             int64     `json:"id"`
+	RewardID       int64     `json:"reward_id"`
+	UserID         int64     `json:"user_id"`
+	PointsSpent    int       `json:"points_spent"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 // RewardCommitment represents a kid earmarking points toward a chosen reward.
@@ -388,6 +409,7 @@ type PoolContributor struct {
 // Pet actions a reward can carry.
 const (
 	PetActionFeed      = "feed"
+	PetActionWash      = "wash"
 	PetActionTreat     = "treat"
 	PetActionPlay      = "play"
 	PetActionAccessory = "accessory"
@@ -438,7 +460,7 @@ var PetSpriteFrames = []string{"stand", "walk1", "walk2", "sick", "lying", "happ
 // ValidPetAction reports whether a is a pet action or empty (ordinary reward).
 func ValidPetAction(a string) bool {
 	switch a {
-	case "", PetActionFeed, PetActionTreat, PetActionPlay, PetActionAccessory, PetActionNewAnimal, PetActionRestyle, PetActionDesign, PetActionPicture, PetActionGift, PetActionPlaydate, PetActionCharacter:
+	case "", PetActionFeed, PetActionWash, PetActionTreat, PetActionPlay, PetActionAccessory, PetActionNewAnimal, PetActionRestyle, PetActionDesign, PetActionPicture, PetActionGift, PetActionPlaydate, PetActionCharacter:
 		return true
 	}
 	return false

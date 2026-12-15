@@ -16,3 +16,11 @@ export function rewardWindowHint(reward: Pick<Reward, 'next_available_at'>, lang
 export function rewardPrice(reward: Reward, t: TFunction): string {
   return reward.pet_unlock ? t('petAchievements.free') : t('kid.rewards.cost', { count: reward.effective_cost });
 }
+
+export function rewardBalance(reward: Reward, points: number, petPoints?: number): number | undefined {
+  return reward.uses_pet_points ? petPoints : points;
+}
+
+export function rewardName(reward: Reward, t: TFunction): string {
+  return reward.pet_action === 'wash' && reward.name === 'Wash my animal' ? t('petPoints.wash') : reward.name;
+}

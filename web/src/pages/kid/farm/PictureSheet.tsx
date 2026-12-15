@@ -7,6 +7,7 @@
 import { useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
+import { RewardPrice } from '../PetPoints';
 import type { Pet, PetMood, Reward } from '../../../types';
 import { Sheet } from '../Sheet';
 import { FarmAnimal, spriteFrameCount } from './FarmAnimal';
@@ -208,7 +209,7 @@ export function PictureSheet({ pet, reward, busy, onConfirm, onClose }: PictureS
           disabled={!image || busy || !!loadingPack}
           onClick={() => onConfirm({ image })}
         >
-          {reward.pet_unlock ? t('petAchievements.confirm') : t('kid.farm.pick.confirm', { count: reward.effective_cost })}
+          <RewardPrice reward={reward} confirm />
         </button>
       </div>
     </Sheet>

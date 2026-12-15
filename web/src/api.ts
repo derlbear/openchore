@@ -1,6 +1,7 @@
 import type { User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration } from './types';
 
 import type { FamilyPreferences } from './FamilyPreferences';
+import type { PetMode, PetPointsAccount } from './types';
 
 const API_BASE = '/api';
 
@@ -307,9 +308,9 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify({ assignments }),
       }),
-    redeem: (id: number, pet?: PetPick, expectPointsFree = false) => fetchWithAuth<RewardRedemption>(`/rewards/${id}/redeem`, {
+    redeem: (id: number, pet?: PetPick, expectedPetMode?: PetMode) => fetchWithAuth<RewardRedemption>(`/rewards/${id}/redeem`, {
       method: 'POST',
-      ...(pet || expectPointsFree ? { body: JSON.stringify({ pet, expect_points_free: expectPointsFree }) } : {}),
+      ...(pet || expectedPetMode ? { body: JSON.stringify({ pet, expected_pet_mode: expectedPetMode }) } : {}),
     }),
     listRedemptions: (userId: number) => fetchWithAuth<RedemptionHistory[]>(`/users/${userId}/redemptions`),
     undoRedemption: (redemptionId: number) => fetchWithAuth(`/redemptions/${redemptionId}`, { method: 'DELETE' }),
@@ -332,6 +333,7 @@ export const api = {
     unlink: (id: number) => fetchWithAuth(`/admin/friends/${id}`, { method: 'DELETE' }),
   },
   pets: {
+    points: () => fetchWithAuth<PetPointsAccount | null>('/me/pet-points'),
     // Servers before the empty-farm fix sent `pets: null` for a farm with no animals.
     farm: () => fetchWithAuth<Farm>('/pets').then(f => ({ ...f, pets: f.pets ?? [], graves: f.graves ?? [] })),
     mine: () => fetchWithAuth<{ enabled: boolean; pet: Pet | null }>('/me/pet'),

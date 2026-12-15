@@ -1,3 +1,4 @@
+import { PetPointsBadge } from './PetPoints';
 import { useTranslation } from 'react-i18next';
 import { DayProgress, Greeting, catFromCategory, salutationFor, type DayProgressItem } from '../../design';
 import type { ScheduledChore, User } from '../../types';
@@ -68,6 +69,7 @@ export function TodayScreen({ user, data, now, viewOf, tts, onToggle, onPhoto, o
     <div className={s.today}>
       <section className={s.todayHero} aria-label={t('kid.today.overview')}>
         <Greeting salutation={t(`design.greeting.${salutationFor(now)}`)} name={firstName} />
+        {data.petPoints && <p><PetPointsBadge amount={data.petPoints.balance} /></p>}
         {!user.paused && items.length > 0 && (
           <div role="group" aria-label={t('design.progress.label', { done, total: items.length })} className={s.progress}>
             <DayProgress items={items} now={dayFraction(now)} />

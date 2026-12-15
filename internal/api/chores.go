@@ -562,24 +562,16 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 					if reviveChore != nil && reviveChore.Category == model.CategoryCore {
 						if h.shouldAwardCorePoints(r.Context(), existing.CompletedBy, req.CompletionDate) {
 							fullPts, _ := h.store.GetChorePointsForSchedule(r.Context(), scheduleID)
-							alreadyCredited, _ := h.store.GetNetPointsForCompletion(r.Context(), existing.ID)
-							delta := fullPts - alreadyCredited
-							if delta > 0 {
-								if err := h.store.CreditChorePoints(r.Context(), existing.CompletedBy, existing.ID, delta); err != nil {
-									log.Printf("error crediting core delta on revive for completion %d: %v", existing.ID, err)
-								}
+							if err := h.store.CreditChorePointsUpTo(r.Context(), existing.CompletedBy, existing.ID, fullPts); err != nil {
+								log.Printf("error crediting core delta on revive for completion %d: %v", existing.ID, err)
 							}
 						}
 					}
 					if reviveChore != nil && reviveChore.Category == model.CategoryBonus {
 						if h.shouldAwardBonusPoints(r.Context(), existing.CompletedBy, req.CompletionDate) {
 							fullPts, _ := h.store.GetChorePointsForSchedule(r.Context(), scheduleID)
-							alreadyCredited, _ := h.store.GetNetPointsForCompletion(r.Context(), existing.ID)
-							delta := fullPts - alreadyCredited
-							if delta > 0 {
-								if err := h.store.CreditChorePoints(r.Context(), existing.CompletedBy, existing.ID, delta); err != nil {
-									log.Printf("error crediting bonus delta on revive for completion %d: %v", existing.ID, err)
-								}
+							if err := h.store.CreditChorePointsUpTo(r.Context(), existing.CompletedBy, existing.ID, fullPts); err != nil {
+								log.Printf("error crediting bonus delta on revive for completion %d: %v", existing.ID, err)
 							}
 						}
 					}
@@ -669,6 +661,10 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.store.CompleteChoreAndCreditPoints(r.Context(), completion, pts, expiryPenalty); err != nil {
+		if errors.Is(err, store.ErrChoreAlreadyCompleted) {
+			writeError(w, http.StatusConflict, err.Error())
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "failed to complete chore")
 		return
 	}
@@ -1135,16 +1131,8 @@ func (h *ChoreHandler) creditPendingBonusPoints(ctx context.Context, userID int6
 			log.Printf("error fetching points for schedule %d: %v", sc.ScheduleID, err)
 			continue
 		}
-		alreadyCredited, err := h.store.GetNetPointsForCompletion(ctx, *sc.CompletionID)
-		if err != nil {
-			log.Printf("error fetching net points for completion %d: %v", *sc.CompletionID, err)
-			continue
-		}
-		delta := fullPts - alreadyCredited
-		if delta > 0 {
-			if err := h.store.CreditChorePoints(ctx, userID, *sc.CompletionID, delta); err != nil {
-				log.Printf("error crediting retroactive bonus points for user %d completion %d: %v", userID, *sc.CompletionID, err)
-			}
+		if err := h.store.CreditChorePointsUpTo(ctx, userID, *sc.CompletionID, fullPts); err != nil {
+			log.Printf("error crediting retroactive bonus points for user %d completion %d: %v", userID, *sc.CompletionID, err)
 		}
 	}
 }
@@ -1224,16 +1212,8 @@ func (h *ChoreHandler) creditPendingCorePoints(ctx context.Context, userID int64
 			log.Printf("error fetching points for schedule %d: %v", sc.ScheduleID, err)
 			continue
 		}
-		alreadyCredited, err := h.store.GetNetPointsForCompletion(ctx, *sc.CompletionID)
-		if err != nil {
-			log.Printf("error fetching net points for completion %d: %v", *sc.CompletionID, err)
-			continue
-		}
-		delta := fullPts - alreadyCredited
-		if delta > 0 {
-			if err := h.store.CreditChorePoints(ctx, userID, *sc.CompletionID, delta); err != nil {
-				log.Printf("error crediting retroactive core points for user %d completion %d: %v", userID, *sc.CompletionID, err)
-			}
+		if err := h.store.CreditChorePointsUpTo(ctx, userID, *sc.CompletionID, fullPts); err != nil {
+			log.Printf("error crediting retroactive core points for user %d completion %d: %v", userID, *sc.CompletionID, err)
 		}
 	}
 }

@@ -611,6 +611,7 @@ func TestMCPCoversAPI(t *testing.T) {
 		"GET /me/chores":         "kid action", "POST /me/chores": "kid action", "PUT /me/chores/{}": "kid action", "DELETE /me/chores/{}": "kid action",
 		"GET /rewards": "kid's reward list; list_rewards shows all",
 		"GET /me/pet":  "kid action", "POST /me/pet": "kid action", "PATCH /me/pet": "kid action",
+		"GET /me/pet-points": "the signed-in child's wallet; API tokens have no child profile",
 		// Self-service copies of fields update_person sets.
 		"PUT /users/{}/theme": "update_person", "PUT /users/{}/avatar": "update_person", "PUT /users/{}/color": "update_person",
 		"PUT /users/{}/line-color":    "only settable by that person",

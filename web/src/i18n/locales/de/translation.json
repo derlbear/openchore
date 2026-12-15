@@ -457,6 +457,7 @@
       "petAction": {
         "none": "Keine Tier-Belohnung",
         "feed": "Füttern (viel Futter)",
+        "wash": "Waschen (mehr Freude)",
         "treat": "Leckerli (etwas Futter, viel Freude)",
         "play": "Spielen (viel Freude)",
         "accessory": "Accessoire",
@@ -1094,6 +1095,32 @@
       "yourColor": "Deine Farbe"
     }
   },
+  "petPoints": {
+    "mode": "Bauernhofmodus",
+    "modes": {
+      "classic": "Klassischer Punktemodus",
+      "separate": "Getrennte Tierpunkte",
+      "progress": "Fortschrittsmodus"
+    },
+    "help": "Kinder sammeln Tierpunkte für Aufgaben, die Punkte bringen, und geben sie für ihre Tiere aus.",
+    "title": "Tierpunktekonto",
+    "amount_one": "{{count}} Tierpunkt",
+    "amount_other": "{{count}} Tierpunkte",
+    "history": "Tierpunkteverlauf",
+    "empty": "Hier erscheinen deine ersten Tierpunkte.",
+    "insufficient": "Dafür brauchst du mehr Tierpunkte.",
+    "wash": "Mein Tier waschen",
+    "pausedGoal": "Für dein Tier sparst du jetzt Tierpunkte. Du kannst dieses alte Sparziel auflösen und die normalen Punkte zurückholen.",
+    "adoptLead": "Sammle Tierpunkte mit deinen Aufgaben und gib sie für die Pflege und das Zubehör deines Tiers aus.",
+    "reasons": {
+      "chore_credit": "Aufgabenpunkte erhalten",
+      "chore_undo": "Aufgabe zurückgenommen",
+      "chore_restore": "Aufgabe wiederhergestellt",
+      "chore_reversal": "Aufgabenpunkte zurückgebucht",
+      "redeem": "Für dein Tier ausgegeben",
+      "refund": "Tierpunkte erstattet"
+    }
+  },
   "petAchievements": {
     "setting": "Haustiere und Pflege ohne Belohnungspunkte",
     "help": "Pflege ist kostenlos. Aufgaben schalten Zubehör und neue Tierarten frei. Fantasietiere gibt es nach einer Sieben-Tage-Serie oder einem Serienmeilenstein.",
@@ -1523,6 +1550,7 @@
         "joy": "{{sign}}{{count}} Freude",
         "line": {
           "feed": "{{name}} hat alles aufgefuttert!",
+          "wash": "{{name}} ist wieder sauber!",
           "treat": "{{name}} liebt das Leckerli!",
           "play": "{{name}} hatte so viel Spaß beim Spielen!",
           "accessory": "{{name}} sieht toll aus!",

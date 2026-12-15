@@ -669,6 +669,18 @@ func (s *Store) CompleteChoreAndCreditPoints(ctx context.Context, cc *model.Chor
 		return err
 	}
 	defer tx.Rollback()
+	var taken bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM chore_completions cc JOIN chore_schedules cs ON cs.id = cc.chore_schedule_id
+		JOIN chore_schedules target ON target.id = ?
+		WHERE cc.completion_date = ? AND cc.uncompleted_at IS NULL AND cc.status IN ('approved','pending')
+		AND (cs.id = target.id OR (target.assignment_type = 'fcfs' AND cs.fcfs_group_id = target.fcfs_group_id))
+	)`, cc.ChoreScheduleID, cc.CompletionDate).Scan(&taken); err != nil {
+		return err
+	}
+	if taken {
+		return ErrChoreAlreadyCompleted
+	}
 
 	res, err := tx.ExecContext(ctx,
 		`INSERT INTO chore_completions (chore_schedule_id, completed_by, status, photo_url, completion_date, ai_feedback, ai_confidence, approved_by, approved_at)
@@ -1003,7 +1015,10 @@ func (s *Store) ReviveCompletionAndReverseDebits(ctx context.Context, id int64) 
 
 	revertNote := fmt.Sprintf("auto_revert:completion:%d", id)
 	if _, err := tx.ExecContext(ctx,
-		`DELETE FROM point_transactions WHERE reason = ? AND note = ?`,
+		`DELETE FROM point_transactions WHERE reason = ? AND note = ?
+		 AND (NOT `+separatePetModeSQL+` OR reference_id NOT IN (
+		     SELECT rc.id FROM reward_commitments rc JOIN rewards r ON r.id = rc.reward_id WHERE r.pet_action <> ''
+		 ))`,
 		model.ReasonGoalBreak, revertNote); err != nil {
 		return err
 	}
@@ -1288,16 +1303,45 @@ func (s *Store) CreditChorePoints(ctx context.Context, userID, completionID int6
 		return err
 	}
 	defer tx.Rollback()
+	if err := s.creditChorePointsTx(ctx, tx, userID, completionID, amount); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *Store) CreditChorePointsUpTo(ctx context.Context, userID, completionID int64, target int) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var credited int
+	err = tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(pt.amount),0) FROM chore_completions cc
+		LEFT JOIN point_transactions pt ON pt.reference_id = cc.id AND pt.reason IN (?, ?)
+		WHERE cc.id = ? AND cc.completed_by = ? AND cc.status = 'approved' AND cc.uncompleted_at IS NULL
+		GROUP BY cc.id`, model.ReasonChoreComplete, model.ReasonExpiryPenalty, completionID, userID).Scan(&credited)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if target > credited {
+		if err := s.creditChorePointsTx(ctx, tx, userID, completionID, target-credited); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *Store) creditChorePointsTx(ctx context.Context, tx *sql.Tx, userID, completionID int64, amount int) error {
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note)
 		 VALUES (?, ?, ?, ?, '')`,
 		userID, amount, model.ReasonChoreComplete, completionID); err != nil {
 		return err
 	}
-	if err := s.applyAutoContributeTx(ctx, tx, userID, completionID, amount); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return s.applyAutoContributeTx(ctx, tx, userID, completionID, amount)
 }
 
 func (s *Store) DebitChorePoints(ctx context.Context, userID, completionID int64, amount int) error {
@@ -2019,10 +2063,10 @@ func markFriendSendPaid(ctx context.Context, tx *sql.Tx, sendID string, redempti
 // dropped connection can't leave points charged for a gift that's never
 // sent. If the reserved send is gone, nothing is charged.
 func (s *Store) RedeemRewardFor(ctx context.Context, userID, rewardID int64, friendSendID string) (*model.RewardRedemption, error) {
-	return s.RedeemRewardChecked(ctx, userID, rewardID, friendSendID, false)
+	return s.RedeemRewardChecked(ctx, userID, rewardID, friendSendID, "")
 }
 
-func (s *Store) RedeemRewardChecked(ctx context.Context, userID, rewardID int64, friendSendID string, expectPointsFree bool) (*model.RewardRedemption, error) {
+func (s *Store) RedeemRewardChecked(ctx context.Context, userID, rewardID int64, friendSendID, expectedPetMode string) (*model.RewardRedemption, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -2033,11 +2077,10 @@ func (s *Store) RedeemRewardChecked(ctx context.Context, userID, rewardID int64,
 	var baseCost int
 	var stock sql.NullInt64
 	var active, shareable int
-	var petAction, petAchievements string
+	var petAction, name string
 	err = tx.QueryRowContext(ctx,
-		`SELECT cost, stock, active, shareable, pet_action,
-		 COALESCE((SELECT value FROM app_settings WHERE key = ?), '') FROM rewards WHERE id = ?`, model.SettingPetAchievements, rewardID).
-		Scan(&baseCost, &stock, &active, &shareable, &petAction, &petAchievements)
+		`SELECT cost, stock, active, shareable, pet_action, name FROM rewards WHERE id = ?`, rewardID).
+		Scan(&baseCost, &stock, &active, &shareable, &petAction, &name)
 	if err != nil {
 		return nil, fmt.Errorf("reward not found")
 	}
@@ -2047,8 +2090,14 @@ func (s *Store) RedeemRewardChecked(ctx context.Context, userID, rewardID int64,
 	if stock.Valid && stock.Int64 <= 0 {
 		return nil, fmt.Errorf("reward is out of stock")
 	}
-	usesProgress := petAction != "" && petAchievements == "true"
-	if expectPointsFree && !usesProgress {
+	mode := ""
+	if petAction != "" {
+		mode, err = petMode(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if expectedPetMode != "" && expectedPetMode != mode {
 		return nil, ErrPetModeChanged
 	}
 
@@ -2082,8 +2131,34 @@ func (s *Store) RedeemRewardChecked(ctx context.Context, userID, rewardID int64,
 			return nil, err
 		}
 	}
-	if usesProgress {
-		out, err := redeemPetAchievement(ctx, tx, userID, rewardID, petAction, friendSendID, stock)
+	if mode == model.PetModeProgress || mode == model.PetModeSeparate {
+		var enabled bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM app_settings WHERE key = ? AND value = 'true')`, SettingPetsEnabled).Scan(&enabled); err != nil {
+			return nil, err
+		}
+		if !enabled {
+			return nil, errors.New("pets are turned off")
+		}
+		if mode == model.PetModeProgress || petAction == model.PetActionCharacter {
+			progress, err := petProgress(ctx, tx, userID)
+			if err != nil {
+				return nil, err
+			}
+			if unlock := progress.Unlock(petAction); unlock.Locked() {
+				return nil, &PetLockedError{Unlock: unlock}
+			}
+		}
+		petCost := 0
+		if mode == model.PetModeSeparate {
+			if err := tx.QueryRowContext(ctx, `SELECT COALESCE(
+				(SELECT custom_cost FROM reward_assignments WHERE reward_id = ? AND user_id = ?), ?)`, rewardID, userID, baseCost).Scan(&petCost); err != nil {
+				return nil, err
+			}
+			if petCost <= 0 {
+				return nil, errors.New("pet reward must have a positive price")
+			}
+		}
+		out, err := redeemWithoutRewardPoints(ctx, tx, userID, rewardID, name, friendSendID, stock, petCost)
 		if err != nil {
 			return nil, err
 		}
@@ -2388,6 +2463,8 @@ func (s *Store) redeemSharedPoolTx(ctx context.Context, tx *sql.Tx, userID, rewa
 // pending (already approved, rejected, or gone).
 var ErrNotPending = fmt.Errorf("completion is not pending")
 
+var ErrChoreAlreadyCompleted = errors.New("chore already completed for this date")
+
 var ErrActiveCommitmentExists = fmt.Errorf("user already has an active commitment")
 
 // hydrateCommitmentSaved derives AmountSaved for a commitment from the ledger.
@@ -2611,10 +2688,14 @@ func (s *Store) CreateCommitment(ctx context.Context, userID, rewardID int64, au
 
 	var baseCost int
 	var active, shareable int
+	var usesPetPoints bool
 	if err := tx.QueryRowContext(ctx,
-		`SELECT cost, active, shareable FROM rewards WHERE id = ?`, rewardID).
-		Scan(&baseCost, &active, &shareable); err != nil {
+		`SELECT cost, active, shareable, pet_action <> '' AND `+separatePetModeSQL+` FROM rewards WHERE id = ?`, rewardID).
+		Scan(&baseCost, &active, &shareable, &usesPetPoints); err != nil {
 		return nil, fmt.Errorf("reward not found")
+	}
+	if usesPetPoints {
+		return nil, errors.New("pet rewards are paid from the pet points account")
 	}
 	if active != 1 {
 		return nil, fmt.Errorf("reward is not active")
@@ -2786,9 +2867,11 @@ func (s *Store) ContributeToCommitment(ctx context.Context, userID, commitmentID
 	var status string
 	var target int
 	var poolID sql.NullInt64
+	var usesPetPoints bool
 	if err := tx.QueryRowContext(ctx,
-		`SELECT user_id, status, target_cost, shared_pool_id FROM reward_commitments WHERE id = ?`,
-		commitmentID).Scan(&ownerID, &status, &target, &poolID); err != nil {
+		`SELECT rc.user_id, rc.status, rc.target_cost, rc.shared_pool_id, r.pet_action <> '' AND `+separatePetModeSQL+`
+		 FROM reward_commitments rc JOIN rewards r ON r.id = rc.reward_id WHERE rc.id = ?`,
+		commitmentID).Scan(&ownerID, &status, &target, &poolID, &usesPetPoints); err != nil {
 		return fmt.Errorf("commitment not found")
 	}
 	if ownerID != userID {
@@ -2796,6 +2879,9 @@ func (s *Store) ContributeToCommitment(ctx context.Context, userID, commitmentID
 	}
 	if status != model.CommitmentActive {
 		return fmt.Errorf("commitment is not active")
+	}
+	if usesPetPoints {
+		return errors.New("pet rewards are paid from the pet points account")
 	}
 
 	var remaining int
@@ -2930,10 +3016,10 @@ func (s *Store) applyAutoContributeTx(ctx context.Context, tx *sql.Tx, userID, c
 		return nil
 	}
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id, auto_contribute_percent, target_cost, shared_pool_id
-		 FROM reward_commitments
-		 WHERE user_id = ? AND status = ?
-		 ORDER BY shared_pool_id IS NULL DESC, created_at ASC`,
+		`SELECT rc.id, rc.auto_contribute_percent, rc.target_cost, rc.shared_pool_id
+		 FROM reward_commitments rc JOIN rewards r ON r.id = rc.reward_id
+		 WHERE rc.user_id = ? AND rc.status = ? AND (r.pet_action = '' OR NOT `+separatePetModeSQL+`)
+		 ORDER BY rc.shared_pool_id IS NULL DESC, rc.created_at ASC`,
 		userID, model.CommitmentActive)
 	if err != nil {
 		return err
@@ -3126,16 +3212,18 @@ func (s *Store) DeleteStreakReward(ctx context.Context, id int64) error {
 // --- Reward Redemption History ---
 
 type RedemptionHistoryRow struct {
-	ID          int64     `json:"id"`
-	RewardName  string    `json:"reward_name"`
-	RewardIcon  string    `json:"reward_icon"`
-	PointsSpent int       `json:"points_spent"`
-	CreatedAt   time.Time `json:"created_at"`
+	PetPointsSpent int       `json:"pet_points_spent,omitempty"`
+	ID             int64     `json:"id"`
+	RewardName     string    `json:"reward_name"`
+	RewardIcon     string    `json:"reward_icon"`
+	PointsSpent    int       `json:"points_spent"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 func (s *Store) ListRedemptionsForUser(ctx context.Context, userID int64, limit int) ([]RedemptionHistoryRow, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT rr.id, r.name, r.icon, rr.points_spent, rr.created_at
+		SELECT rr.id, r.name, r.icon, rr.points_spent, rr.created_at,
+		       COALESCE((SELECT -fp.amount FROM family_pet_point_entries fp WHERE fp.redemption_id = rr.id AND fp.reason = 'redeem'), 0)
 		FROM reward_redemptions rr
 		JOIN rewards r ON r.id = rr.reward_id
 		WHERE rr.user_id = ?
@@ -3148,7 +3236,7 @@ func (s *Store) ListRedemptionsForUser(ctx context.Context, userID int64, limit 
 	var result []RedemptionHistoryRow
 	for rows.Next() {
 		var r RedemptionHistoryRow
-		if err := rows.Scan(&r.ID, &r.RewardName, &r.RewardIcon, &r.PointsSpent, &r.CreatedAt); err != nil {
+		if err := rows.Scan(&r.ID, &r.RewardName, &r.RewardIcon, &r.PointsSpent, &r.CreatedAt, &r.PetPointsSpent); err != nil {
 			return nil, err
 		}
 		result = append(result, r)
@@ -3751,6 +3839,13 @@ func (s *Store) UncompleteFCFSGroupAndDebitPoints(ctx context.Context, groupID, 
 		}
 	}
 
+	// This explicit uncheck takes back pet credits before the existing hard delete.
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE chore_completions SET uncompleted_at = CURRENT_TIMESTAMP WHERE chore_schedule_id IN (
+		   SELECT id FROM chore_schedules WHERE fcfs_group_id = ?
+		 ) AND completion_date = ? AND uncompleted_at IS NULL`, groupID, date); err != nil {
+		return nil, err
+	}
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM chore_completions WHERE chore_schedule_id IN (
 		   SELECT id FROM chore_schedules WHERE fcfs_group_id = ?

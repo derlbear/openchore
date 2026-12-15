@@ -130,6 +130,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 
 			// Any user can view and redeem rewards
 			r.Get("/me/pet", pets.Mine)
+			r.Get("/me/pet-points", pets.Points)
 			r.Post("/me/pet", pets.Adopt)
 			r.Patch("/me/pet", pets.Update)
 

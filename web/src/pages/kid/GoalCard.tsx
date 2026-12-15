@@ -78,6 +78,7 @@ interface GoalCardProps {
   busy: boolean;
   redeeming: boolean;
   redeemBlocked?: string;
+  paused?: boolean;
   onRedeem: () => void;
   onContribute: (amount: string) => Promise<boolean>;
   onAutoSave: (percent: number) => void;
@@ -85,7 +86,7 @@ interface GoalCardProps {
 }
 
 /** A savings goal (personal) or a family pot (shared), with every control. */
-export function GoalCard({ c, me, people, balance, transactions, busy, redeeming, redeemBlocked, onRedeem, onContribute, onAutoSave, onBreak }: GoalCardProps) {
+export function GoalCard({ c, me, people, balance, transactions, busy, redeeming, redeemBlocked, paused, onRedeem, onContribute, onAutoSave, onBreak }: GoalCardProps) {
   const { t } = useTranslation();
   const p = goalProgress(c);
   const [amount, setAmount] = useState('');
@@ -138,7 +139,7 @@ export function GoalCard({ c, me, people, balance, transactions, busy, redeeming
         </ul>
       )}
 
-      <div className={s.autoSave}>
+      {paused ? <p className={s.rewardDesc}>{t('petPoints.pausedGoal')}</p> : <div className={s.autoSave}>
         <label htmlFor={sliderId} className={s.autoSaveLabel}>
           {t('kid.goal.autoSave')}
           <small>{t('kid.goal.autoSaveHint')}</small>
@@ -155,9 +156,9 @@ export function GoalCard({ c, me, people, balance, transactions, busy, redeeming
           aria-valuetext={`${c.auto_contribute_percent}%`}
         />
         <output htmlFor={sliderId} className={s.autoSaveValue}>{c.auto_contribute_percent}%</output>
-      </div>
+      </div>}
 
-      {!p.funded && (
+      {!paused && !p.funded && (
         <form className={s.addRow} onSubmit={submit}>
           <label htmlFor={amountId} className="oc-visually-hidden">{t('kid.goal.addPoints')}</label>
           <input
@@ -179,7 +180,7 @@ export function GoalCard({ c, me, people, balance, transactions, busy, redeeming
       )}
 
       <div className={s.goalActions}>
-        {p.funded && (
+        {!paused && p.funded && (
           <Button onClick={onRedeem} disabled={redeeming || !!redeemBlocked}>{t('kid.goal.redeemNow')}</Button>
         )}
         <Button variant="quiet" onClick={onBreak} disabled={busy}>

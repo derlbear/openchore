@@ -477,6 +477,32 @@
 .saveToward:disabled { opacity: .6; cursor: default; }
 
 .historyList { list-style: none; margin: 0; padding: 0; }
+.petPoints {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-chip);
+  background: #dceeff;
+  color: #123c57;
+  border: 1px solid #6d9db9;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.petWallet { display: grid; justify-items: start; gap: var(--space-2); margin-bottom: var(--space-4); }
+.petWallet details { width: 100%; }
+.petWallet summary { cursor: pointer; font-weight: 700; }
+.petPointsEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+.petPointsEntry small { display: block; color: var(--ink-muted); }
+.petPointsEntry time { color: var(--ink-muted); }
 .historyItem {
   display: flex;
   align-items: center;

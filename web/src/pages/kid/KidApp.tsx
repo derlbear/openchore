@@ -258,7 +258,7 @@ export const KidApp: React.FC = () => {
         />
       )}
 
-      {farmOpen && <FarmSheet user={user} data={data} onClose={() => setFarmOpen(false)} />}
+      {farmOpen && data.farm?.enabled && <FarmSheet user={user} data={data} onClose={() => setFarmOpen(false)} />}
       {boardOpen && <LeaderboardSheet user={user} initial={data.leaderboard} onClose={() => setBoardOpen(false)} />}
 
       {ownTasks && (
