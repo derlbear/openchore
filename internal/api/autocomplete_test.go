@@ -3,6 +3,9 @@ package api_test
 import (
 	"net/http"
 	"testing"
+	"time"
+
+	"github.com/liftedkilt/openchore/internal/model"
 )
 
 // A chore marked auto_complete is finished by another app through the API:
@@ -20,9 +23,10 @@ func TestAutoCompleteChore(t *testing.T) {
 	if chore["auto_complete"] != true {
 		t.Fatalf("created chore auto_complete = %v, want true", chore["auto_complete"])
 	}
-	env.request(t, "POST", "/api/chores/1/schedules", map[string]any{"assigned_to": 2, "day_of_week": 3}, adminHeaders())
+	now := time.Now()
+	env.request(t, "POST", "/api/chores/1/schedules", map[string]any{"assigned_to": 2, "day_of_week": int(now.Weekday())}, adminHeaders())
 
-	const day = "2026-03-11" // a Wednesday
+	day := now.AddDate(0, 0, -14).Format(model.DateFormat)
 	body := map[string]any{"completion_date": day}
 
 	// The kid sees the flag and can't tick the chore.
@@ -39,6 +43,8 @@ func TestAutoCompleteChore(t *testing.T) {
 	var tok map[string]any
 	decodeBody(t, resp, &tok)
 	token := map[string]string{"Authorization": "Bearer " + tok["token"].(string)}
+	future := now.AddDate(0, 0, 7).Format(model.DateFormat)
+	env.expectStatus(t, "POST", "/api/schedules/1/complete", map[string]any{"completion_date": future}, token, http.StatusUnprocessableEntity).Body.Close()
 	resp = env.request(t, "POST", "/api/schedules/1/complete", map[string]any{"completed_by": 2, "completion_date": day}, token)
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("token complete = %d, want 201", resp.StatusCode)
@@ -57,9 +63,11 @@ func TestAutoCompleteChore(t *testing.T) {
 	env.expectStatus(t, "DELETE", "/api/schedules/1/complete?date="+day, nil, adminHeaders(), http.StatusNoContent)
 
 	// An update that doesn't mention the flag (an older client) keeps it;
-	// turning it off lets the kid tick the chore again.
+	// turning it off lets the kid tick today's chore. Older dates still follow
+	// the ordinary backdate policy.
 	env.request(t, "PUT", "/api/chores/1", map[string]any{"title": "Math"}, adminHeaders())
 	env.expectStatus(t, "POST", "/api/schedules/1/complete", body, childHeaders(2), http.StatusForbidden)
 	env.request(t, "PUT", "/api/chores/1", map[string]any{"auto_complete": false}, adminHeaders())
-	env.expectStatus(t, "POST", "/api/schedules/1/complete", body, childHeaders(2), http.StatusCreated)
+	env.expectStatus(t, "POST", "/api/schedules/1/complete", body, childHeaders(2), http.StatusUnprocessableEntity).Body.Close()
+	env.expectStatus(t, "POST", "/api/schedules/1/complete", map[string]any{"completion_date": now.Format(model.DateFormat)}, childHeaders(2), http.StatusCreated).Body.Close()
 }

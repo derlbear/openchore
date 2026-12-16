@@ -437,6 +437,17 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actingForOther := caller.Role == model.RoleAdmin && completedBy != caller.ID
+
+	chore, err := h.store.GetChore(r.Context(), schedule.ChoreID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get chore")
+		return
+	}
+	if chore != nil && chore.AutoComplete && caller.Role != model.RoleAdmin {
+		writeError(w, http.StatusForbidden, autoCompleteMessage)
+		return
+	}
+
 	ok, err := h.store.CanCompleteOn(r.Context(), req.CompletionDate, now, caller.Role == model.RoleAdmin)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to check completion date")
@@ -457,15 +468,6 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusUnprocessableEntity, "chore was not scheduled for this date")
 			return
 		}
-	}
-
-	// Fetch chore details to check category and requirements
-	chore, _ := h.store.GetChore(r.Context(), schedule.ChoreID)
-
-	// A chore another app finishes can't be ticked by the person doing it.
-	if chore != nil && chore.AutoComplete && caller.Role != model.RoleAdmin {
-		writeError(w, http.StatusForbidden, autoCompleteMessage)
-		return
 	}
 
 	// Enforce time lock
@@ -797,16 +799,6 @@ func (h *ChoreHandler) Uncomplete(w http.ResponseWriter, r *http.Request) {
 	if dateStr == "" {
 		dateStr = time.Now().Format(model.DateFormat)
 	}
-	user := UserFromContext(r.Context())
-	ok, err := h.store.CanCompleteOn(r.Context(), dateStr, time.Now(), user.Role == model.RoleAdmin)
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to check completion date")
-		return
-	}
-	if !ok {
-		writeError(w, http.StatusUnprocessableEntity, "completion date is outside the allowed period")
-		return
-	}
 	if status, msg := h.uncomplete(r, scheduleID, dateStr); status != 0 {
 		writeError(w, status, msg)
 		return
@@ -825,14 +817,29 @@ func (h *ChoreHandler) uncomplete(r *http.Request, scheduleID int64, dateStr str
 		return http.StatusConflict, "use the family task action for this schedule"
 	}
 	// Get the schedule to check for FCFS
-	schedule, _ := h.store.GetSchedule(r.Context(), scheduleID)
-	if schedule != nil && !canActOnSchedule(UserFromContext(r.Context()), schedule) {
+	schedule, err := h.store.GetSchedule(r.Context(), scheduleID)
+	if err != nil {
+		return http.StatusInternalServerError, "failed to get schedule"
+	}
+	caller := UserFromContext(r.Context())
+	if schedule != nil && !canActOnSchedule(caller, schedule) {
 		return http.StatusForbidden, "this chore is assigned to someone else"
 	}
-	if schedule != nil && UserFromContext(r.Context()).Role != model.RoleAdmin {
-		if chore, _ := h.store.GetChore(r.Context(), schedule.ChoreID); chore != nil && chore.AutoComplete {
+	if schedule != nil && caller.Role != model.RoleAdmin {
+		chore, err := h.store.GetChore(r.Context(), schedule.ChoreID)
+		if err != nil {
+			return http.StatusInternalServerError, "failed to get chore"
+		}
+		if chore != nil && chore.AutoComplete {
 			return http.StatusForbidden, autoCompleteMessage
 		}
+	}
+	ok, err := h.store.CanCompleteOn(r.Context(), dateStr, time.Now(), caller.Role == model.RoleAdmin)
+	if err != nil {
+		return http.StatusInternalServerError, "failed to check completion date"
+	}
+	if !ok {
+		return http.StatusUnprocessableEntity, "completion date is outside the allowed period"
 	}
 
 	// Get completion before deleting so we can reverse points
@@ -868,7 +875,6 @@ func (h *ChoreHandler) uncomplete(r *http.Request, scheduleID int64, dateStr str
 		if err != nil {
 			return http.StatusInternalServerError, "failed to uncomplete FCFS group"
 		}
-		caller := UserFromContext(r.Context())
 		if takenBy != 0 && caller.Role != model.RoleAdmin && takenBy != caller.ID {
 			name := "someone else"
 			if u, _ := h.store.GetUser(r.Context(), takenBy); u != nil {
