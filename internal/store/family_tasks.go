@@ -255,6 +255,7 @@ func projectFamilyTasks(ctx context.Context, db FamilyTaskDB, user int64, dates 
 				return nil, err
 			}
 			r.FamilyTask = &progress
+			r.Backdated = progress.Backdated
 			r.Completed = excused || progress.Done >= progress.Target
 			if r.Completed {
 				status := model.StatusApproved
@@ -285,9 +286,10 @@ func familyProgress(ctx context.Context, db FamilyTaskDB, p model.FamilyTaskPlan
 		COALESCE(SUM(a.status='approved' AND a.work_date<=?),0),
 		COALESCE(SUM(a.status='approved' AND a.work_date<=? AND EXISTS(
 			SELECT 1 FROM family_task_participation m WHERE m.attempt_id=a.id AND m.schedule_id=? AND m.state='confirmed')),0),
-		COALESCE(MAX(CASE WHEN a.status='approved' AND a.work_date<=? THEN a.id END),0)
+		COALESCE(MAX(CASE WHEN a.status='approved' AND a.work_date<=? THEN a.id END),0),
+		COALESCE(MAX(a.family_backdated AND a.work_date<=? AND a.status IN ('waiting','approval','approved')),0)
 		FROM family_task_attempts a WHERE a.plan_id=? AND a.window_start=? AND a.scope=?`,
-		date, date, schedule, date, p.ID, w.Start, scope).Scan(&progress.NextSlot, &shared, &progress.Done, &progress.LastAttemptID)
+		date, date, schedule, date, date, p.ID, w.Start, scope).Scan(&progress.NextSlot, &shared, &progress.Done, &progress.LastAttemptID, &progress.Backdated)
 	if err != nil {
 		return progress, false, err
 	}

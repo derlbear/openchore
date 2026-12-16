@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { SkinScope, TabBar, useMinuteClock, type TabId } from '../../design';
 import { useAuth } from '../../AuthContext';
 import { useTheme } from '../../ThemeContext';
+import { useFamilyPreferences } from '../../FamilyPreferences';
+import { localDateStr } from '../../utils';
 import { api } from '../../api';
 import type { ScheduledChore } from '../../types';
 import { useThemeSound } from '../../hooks/useThemeSound';
@@ -45,6 +47,7 @@ interface Celebrating { chore: ScheduledChore; points: number }
 export const KidApp: React.FC = () => {
   const { t } = useTranslation();
   const { user, setUser, signOut, isAdmin, refresh } = useAuth();
+  const { preferences } = useFamilyPreferences();
   const { skin, color, setSkin, setColor } = useTheme();
   const { playComplete, playAllDone } = useThemeSound();
   const { speak, stop } = useTextToSpeech();
@@ -99,9 +102,12 @@ export const KidApp: React.FC = () => {
     [data.chores, data.today],
   );
   const { bonusOpen, requiredDone } = gates(todayChores);
+  const earliest = new Date(`${data.today}T12:00:00`);
+  earliest.setDate(earliest.getDate() - preferences.backdate_days);
+  const earliestDate = isAdmin ? '0001-01-01' : localDateStr(earliest);
   const viewOf = useCallback((c: ScheduledChore): ChoreView => choreView(c, {
-    now, today: data.today, bonusOpen, requiredDone, t,
-  }), [now, data.today, bonusOpen, requiredDone, t]);
+    now, today: data.today, bonusOpen, requiredDone, earliestDate, t,
+  }), [now, data.today, bonusOpen, requiredDone, earliestDate, t]);
 
   // The whole day done: the skin's fanfare (not on first load).
   // Optional chores never hold up the fanfare (unless they're all there is).

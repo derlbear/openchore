@@ -17,15 +17,14 @@ it('validates the archive before requesting a confirmed setup restore', async ()
     const file = new File(['test archive'], 'archive.zip', { type: 'application/zip' });
     fireEvent.change(screen.getByLabelText('Choose a backup ZIP'), { target: { files: [file] } });
     const validate = screen.getByRole('button', { name: 'Validate backup' }) as HTMLButtonElement;
-    expect(validate.disabled).toBe(true);
-    fireEvent.change(screen.getByLabelText('Restore key'), { target: { value: 'sample-setup-key' } });
+    expect(validate.disabled).toBe(false);
     fireEvent.click(validate);
-    expect(preview).toHaveBeenCalledWith(file, true, 'sample-setup-key');
+    expect(preview).toHaveBeenCalledWith(file, true);
     const submit = await screen.findByRole('button', { name: 'Confirm restore' });
     expect(screen.getByText('2 profiles · 3 chores · 4 completions')).toBeTruthy();
     expect(confirm).not.toHaveBeenCalled();
     fireEvent.click(submit);
-    expect(confirm).toHaveBeenCalledWith('opaque-id', true, 'sample-setup-key');
+    expect(confirm).toHaveBeenCalledWith('opaque-id', true);
     await screen.findByText('OpenChore is restoring the backup and restarting…');
   } finally {
     unmount();
@@ -62,7 +61,7 @@ it('lists saved ZIPs and previews a selected archive before confirmation', async
     const restore = await screen.findByRole('button', { name: 'Confirm restore' });
     expect(confirm).not.toHaveBeenCalled();
     fireEvent.click(restore);
-    expect(confirm).toHaveBeenCalledWith('opaque-id', false, '');
+    expect(confirm).toHaveBeenCalledWith('opaque-id', false);
     await screen.findByText('OpenChore is restoring the backup and restarting…');
   } finally {
     unmount();

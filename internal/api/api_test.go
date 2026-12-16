@@ -499,7 +499,7 @@ func TestTimeLockEnforcement(t *testing.T) {
 	// Try to complete — should be rejected due to time lock
 	resp = env.request(t, "POST", "/api/schedules/1/complete", map[string]any{
 		"completed_by":    2,
-		"completion_date": "2026-03-11",
+		"completion_date": time.Now().Format(model.DateFormat),
 	}, adminHeaders())
 	if resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("expected 422 for time-locked chore, got %d", resp.StatusCode)
@@ -536,7 +536,7 @@ func TestTimeLockAllowsWhenPast(t *testing.T) {
 	// Should succeed since 00:00 is always in the past
 	resp := env.request(t, "POST", "/api/schedules/1/complete", map[string]any{
 		"completed_by":    2,
-		"completion_date": "2026-03-11",
+		"completion_date": time.Now().Format(model.DateFormat),
 	}, adminHeaders())
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("expected 201 for past time lock, got %d", resp.StatusCode)

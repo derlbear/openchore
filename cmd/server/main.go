@@ -179,7 +179,7 @@ func serve() int {
 	go friendsSvc.Start(ctx)
 
 	router, choreHandler, reportsHandler := api.NewRouter(s, dispatcher, api.Auth{
-		Sessions: sessions, OIDC: oidcSvc, Friends: friendsSvc, Backups: backups, SetupRestoreKey: os.Getenv("OPENCHORE_RESTORE_TOKEN"),
+		Sessions: sessions, OIDC: oidcSvc, Friends: friendsSvc, Backups: backups,
 	})
 
 	// Optional AI and read-aloud audio: off unless a base URL is set, either

@@ -15,7 +15,7 @@ import (
 	"github.com/liftedkilt/openchore/internal/store"
 )
 
-const TabletSetting = "family_tablet_preferences"
+const TabletSetting = store.TabletPreferencesKey
 
 func ValidIdleSeconds(n int) bool {
 	return slices.Contains([]int{0, 15, 20, 30, 60, 120, 300}, n)
@@ -177,6 +177,9 @@ func (m *merger) mergeSettings() error {
 	if tablet.ColorMode != nil && !ValidColorMode(*tablet.ColorMode) {
 		return fieldError("family_tablet.color_mode", "invalid_value")
 	}
+	if tablet.BackdateDays != nil && !store.ValidBackdateDays(*tablet.BackdateDays) {
+		return fieldError("family_tablet.backdate_days", "invalid_value")
+	}
 	if !m.selected["settings"] {
 		return nil
 	}
@@ -192,15 +195,16 @@ func (m *merger) mergeSettings() error {
 			return err
 		}
 	}
-	if tablet.IdleSeconds != nil || tablet.ColorMode != nil {
+	if tablet.IdleSeconds != nil || tablet.ColorMode != nil || tablet.BackdateDays != nil {
 		raw, err := m.setting(TabletSetting)
 		if err != nil {
 			return err
 		}
 		prefs := struct {
-			IdleSeconds int    `json:"idle_seconds"`
-			ColorMode   string `json:"color_mode"`
-		}{300, "auto"}
+			IdleSeconds  int    `json:"idle_seconds"`
+			ColorMode    string `json:"color_mode"`
+			BackdateDays *int   `json:"backdate_days,omitempty"`
+		}{300, "auto", nil}
 		if raw != "" && json.Unmarshal([]byte(raw), &prefs) != nil {
 			return fieldError("family_tablet", "invalid_existing")
 		}
@@ -209,6 +213,9 @@ func (m *merger) mergeSettings() error {
 		}
 		if tablet.ColorMode != nil {
 			prefs.ColorMode = *tablet.ColorMode
+		}
+		if tablet.BackdateDays != nil {
+			prefs.BackdateDays = tablet.BackdateDays
 		}
 		data, err := json.Marshal(prefs)
 		if err != nil {

@@ -18,6 +18,7 @@ func TestFamilyConfigRoundTrip(t *testing.T) {
 family_tablet:
   idle_seconds: 0
   color_mode: time
+  backdate_days: 0
 farm:
   enabled: true
   mode: separate
@@ -91,7 +92,7 @@ streak_rewards:
 	if err != nil || mode != model.PetModeSeparate {
 		t.Fatalf("farm mode = %q, %v", mode, err)
 	}
-	if settings, err := target.GetSetting(ctx, TabletSetting); err != nil || settings != `{"idle_seconds":0,"color_mode":"time"}` {
+	if settings, err := target.GetSetting(ctx, TabletSetting); err != nil || settings != `{"idle_seconds":0,"color_mode":"time","backdate_days":0}` {
 		t.Fatalf("tablet settings = %q, %v", settings, err)
 	}
 	rewards, err := target.ListRewardsWithAssignments(ctx)

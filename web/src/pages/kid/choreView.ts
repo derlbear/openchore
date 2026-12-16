@@ -12,6 +12,7 @@ export const URGENT_MINUTES = 60;
 export const COUNTDOWN_MINUTES = 120;
 
 export interface ChoreViewContext {
+  earliestDate?: string;
   now: Date;
   /** Today, YYYY-MM-DD local. */
   today: string;
@@ -71,6 +72,9 @@ export function choreView(c: ScheduledChore, ctx: ChoreViewContext): ChoreView {
   const { t, now, lang } = ctx;
   const cat = catFromCategory(c.category);
   const isToday = c.date === ctx.today;
+  const past = c.date < ctx.today;
+  const mayBackdate = past && ctx.earliestDate !== undefined && c.date >= ctx.earliestDate && !c.auto_complete;
+  const lateLabel = c.backdated ? t('kid.chore.backdated') : '';
   const photo = !!c.requires_photo && (c.photo_source ?? 'child') !== 'external';
   // An optional chore worth nothing (e.g. a kid's own reminder) shows no "0 pts".
   const pts = c.category === 'optional' && !c.points_value ? undefined : c.points_value;
@@ -86,11 +90,11 @@ export function choreView(c: ScheduledChore, ctx: ChoreViewContext): ChoreView {
       : task.waiting === 'approval' ? t('familyTasks.awaitingApproval')
       : task.waiting ? t('familyTasks.confirmedCount', { done: task.confirmed ?? 0, target: task.participants ?? 0 })
       : '';
-    const canToggle = isToday && c.available && !c.auto_complete && (c.completed ? !!task.can_undo && c.completion_status !== 'excused'
+    const canToggle = ((isToday && c.available) || mayBackdate) && !c.auto_complete && (c.completed ? !!task.can_undo && c.completion_status !== 'excused'
       : task.waiting ? !!task.can_confirm : true);
     return {
       ...base, canToggle, state: c.completed ? 'done' : task.waiting && !task.can_confirm ? 'waiting' : 'todo',
-      meta: [...joint, progress, ...deadline, note].filter(Boolean).join(' · '), points: c.completed ? undefined : pts,
+      meta: [...joint, progress, ...deadline, note, lateLabel].filter(Boolean).join(' · '), points: c.completed ? undefined : pts,
       photo: photo && !task.waiting && !c.completed,
       checkLabel: task.can_confirm ? t('familyTasks.confirm') : undefined,
     };
@@ -119,14 +123,14 @@ export function choreView(c: ScheduledChore, ctx: ChoreViewContext): ChoreView {
     base.needsPhotoProof = isToday && !!c.requires_photo &&
       (c.photo_source === 'both' || c.photo_source === 'external') && !c.photo_url;
     if (sibling && !sibling.waiting) {
-      return { ...base, needsPhotoProof: false, state: 'done', meta: t('kid.chore.doneBy', { name: sibling.name }) };
+      return { ...base, needsPhotoProof: false, state: 'done', meta: [t('kid.chore.doneBy', { name: sibling.name }), lateLabel].filter(Boolean).join(' · ') };
     }
     switch (c.completion_status) {
       case 'pending':
-        return { ...base, state: 'waiting' };
+        return { ...base, state: 'waiting', meta: lateLabel || undefined };
       case 'rejected':
         return {
-          ...base, state: 'todo', urgent: true, meta: t('kid.chore.rejected'), retry: true,
+          ...base, canToggle: base.canToggle || (mayBackdate && !sibling), state: 'todo', urgent: true, meta: t('kid.chore.rejected'), retry: true,
           checkLabel: t('design.chore.markComplete'), points: pts,
         };
       case 'excused':
@@ -137,14 +141,15 @@ export function choreView(c: ScheduledChore, ctx: ChoreViewContext): ChoreView {
         if (isToday && c.category === 'core' && !ctx.requiredDone) {
           return { ...base, state: 'done', meta: t('kid.chore.pointsPending', { count: c.points_value }) };
         }
-        return { ...base, state: 'done', meta: doneAtLine };
+        return { ...base, canToggle: base.canToggle || (mayBackdate && !!c.backdated && !sibling), state: 'done', meta: lateLabel || doneAtLine };
     }
   }
 
   // --- Another day (the Week tab): read-only ---
   if (!isToday) {
     const span = timeWindow(c, now, t, lang);
-    if (c.date < ctx.today) return { ...base, canToggle: false, meta: t('kid.chore.notDone') };
+    if (past) return { ...base, canToggle: mayBackdate && !sibling, meta: t('kid.chore.notDone'), points: pts,
+      checkLabel: mayBackdate ? t('kid.chore.markBackdated') : undefined };
     return { ...base, canToggle: false, meta: span, points: pts };
   }
 

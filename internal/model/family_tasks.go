@@ -76,6 +76,7 @@ func (p FamilyTaskPlan) Window(date string) (TaskWindow, bool) {
 }
 
 type FamilyTaskProgress struct {
+	Backdated     bool   `json:"-"`
 	PlanID        int64  `json:"plan_id"`
 	Start         string `json:"start"`
 	End           string `json:"end"`

@@ -253,6 +253,7 @@ type ChoreCompletion struct {
 	ApprovedAt      *time.Time    `json:"approved_at,omitempty"`
 	CompletedAt     time.Time     `json:"completed_at"`
 	CompletionDate  string        `json:"completion_date"`
+	Backdated       bool          `json:"backdated,omitempty"`
 	// AIFeedback is the AI photo reviewer's note for the approving parent
 	// (or, on an excused completion, the excuse reason).
 	AIFeedback   string  `json:"ai_feedback,omitempty"`
@@ -739,6 +740,7 @@ type ScheduledChore struct {
 	Completed          bool                `json:"completed"`
 	CompletionID       *int64              `json:"completion_id,omitempty"`
 	CompletedAt        *time.Time          `json:"completed_at,omitempty"`
+	Backdated          bool                `json:"backdated,omitempty"`
 	PhotoURL           *string             `json:"photo_url,omitempty"`
 	CompletionStatus   *string             `json:"completion_status,omitempty"`
 	AIFeedback         *string             `json:"ai_feedback,omitempty"`

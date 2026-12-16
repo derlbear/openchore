@@ -172,7 +172,7 @@ func allTools() []*Tool {
 		method: http.MethodPost, path: "/schedules/{schedule_id}/complete",
 		props: map[string]any{
 			"schedule_id":     integer("Schedule id."),
-			"completion_date": str("YYYY-MM-DD, default today."),
+			"completion_date": str("YYYY-MM-DD, default today. Past dates follow the household's backdating rules. Future dates are rejected."),
 			"skip_photo":      boolean("Finish a photo chore without a photo (it then waits for approval)."),
 		}})
 	add(endpoint{name: "uncomplete_chore", title: "Undo a completion",
@@ -482,8 +482,9 @@ func allTools() []*Tool {
 		desc:   "Set the children's inactivity timeout and the household's light and dark mode. Both values are required. Read the current preferences first if changing only one.",
 		method: http.MethodPut, path: "/admin/family/preferences", required: []string{"idle_seconds", "color_mode"},
 		props: map[string]any{
-			"idle_seconds": map[string]any{"type": "integer", "enum": []int{0, 15, 20, 30, 60, 120, 300}, "description": "Seconds before a child is signed out. Zero disables automatic sign-out."},
-			"color_mode":   enum("auto keeps the original appearance; system follows the device; time follows the time of day.", "auto", "light", "dark", "system", "time"),
+			"idle_seconds":  map[string]any{"type": "integer", "enum": []int{0, 15, 20, 30, 60, 120, 300}, "description": "Seconds before a child is signed out. Zero disables automatic sign-out."},
+			"color_mode":    enum("auto keeps the original appearance; system follows the device; time follows the time of day.", "auto", "light", "dark", "system", "time"),
+			"backdate_days": map[string]any{"type": "integer", "enum": []int{0, 1, 2, 3, 7}, "description": "Days children can backdate chores. Zero disables backdating for children."},
 		}})
 	add(endpoint{name: "export_config", title: "Export configuration", readOnly: true,
 		desc:   "The household's setup as config.yaml text, including people, chores, schedules, rewards, farm and tablet settings.",

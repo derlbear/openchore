@@ -74,8 +74,6 @@
     },
     "restore": "Restore an existing backup",
     "file": "Choose a backup ZIP",
-    "setupKey": "Restore key",
-    "setupHelp": "Use the OPENCHORE_RESTORE_TOKEN value configured on this new server.",
     "preview": "Validate backup",
     "created": "Created {{date}} · OpenChore {{version}}",
     "counts": "{{users}} profiles · {{chores}} chores · {{completions}} completions",
@@ -109,7 +107,6 @@
       "not_empty": "Setup can restore a backup only on an empty installation.",
       "missing": "The backup was not found.",
       "schedule": "Check the time and retention period.",
-      "setup_key": "The restore key is missing or invalid.",
       "failed": "Restore failed. The previous installation is available.",
       "waiting": "The server has not reported a result yet. Wait for the restart and open OpenChore again."
     }
@@ -495,6 +492,7 @@
       "toy": "Toys"
     },
     "kidsStatusTab": {
+      "taskDate": "Chore date",
       "allDone": "All done",
       "awaitingApproval_one": "{{count}} awaiting approval",
       "awaitingApproval_other": "{{count}} awaiting approval",
@@ -1315,6 +1313,10 @@
   "familyTablet": {
     "title": "Family tablet",
     "idle": "Sign children out after inactivity",
+    "backdate": "How far back children can mark chores done",
+    "backdateDays_zero": "Disabled",
+    "backdateDays_one": "{{count}} day",
+    "backdateDays_other": "{{count}} days",
     "color": "Household light and dark mode",
     "saved": "Tablet settings saved.",
     "saveFailed": "Couldn't save tablet settings.",
@@ -1340,6 +1342,8 @@
       "later": "Later today",
       "left": "{{time}} left",
       "notDone": "Not done",
+      "backdated": "Marked done later",
+      "markBackdated": "Mark done for this day",
       "opensAt": "Opens at {{time}}",
       "opensAtLabel": "Opens at {{time}}",
       "opensIn": "Opens in {{time}}",
@@ -1538,6 +1542,8 @@
       "dayEmpty": "{{day}}: nothing to do",
       "dayLabel": "{{day}}: {{done}} of {{total}} done",
       "days": "Days this week",
+      "previous": "Previous week",
+      "next": "Next week",
       "emptyText": "Nothing on the list that day.",
       "emptyTitle": "A free day",
       "nextMilestone_one": "{{count}} more day to {{label}} (+{{points}} pts)",

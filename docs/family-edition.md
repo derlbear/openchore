@@ -31,12 +31,18 @@ Der bestätigte Import legt vor den Änderungen eine konsistente SQLite-Sicherun
 | `rewards[].pet_action`, `pet_item` | Aktionen unter dem Abschnitt **Bauernhof**. Unterstützt sind `feed`, `wash`, `treat`, `play`, `accessory`, `design`, `picture`, `character`, `gift`, `playdate`, `restyle` und `new_animal`. Für `accessory` und `character` enthält `pet_item` den Zubehör- oder Figuren-Schlüssel. |
 | `streak_rewards[]` | `days`, `bonus_points`, `label` |
 | `farm` | `enabled`, `mode` mit `classic`, `separate` oder `progress`, `death_days` mit `0` oder `2` bis `60`. Bei aktiviertem Bauernhof werden fehlende Standardaktionen und Standardartikel einschließlich Waschen ergänzt. |
-| `family_tablet` | `idle_seconds` mit `0`, `15`, `20`, `30`, `60`, `120` oder `300`, `color_mode` mit `auto`, `light`, `dark`, `system` oder `time` |
+| `family_tablet` | `idle_seconds` mit `0`, `15`, `20`, `30`, `60`, `120` oder `300`, `color_mode` mit `auto`, `light`, `dark`, `system` oder `time`, `backdate_days` mit `0`, `1` (Standard), `2`, `3` oder `7`. |
 | `settings`, `ai` | Allgemeine Einstellungen wie `base_url`, `leaderboard_enabled`, `ai_photo_review`, `ai_auto_approve`, `ai_auto_approve_threshold`, `ai_weekly_summary` und `tts_voice`. Zugangsdaten sowie `auth` und `webhooks` werden separat in den Servereinstellungen verwaltet. |
 
 Der Export enthält `origin` und die zugehörigen `id`-Felder. Lasse diese Angaben beim Überarbeiten eines Exports stehen. Gruppierte Zeitpläne enthalten `ids` in der Reihenfolge Sonntag bis Samstag. Referenzen auf Profile können `assign_to_id` enthalten. Beim ersten Import einer älteren Datei oder aus einer anderen Installation verwendet OpenChore eindeutige Namen, Zeitpläne und Meilensteinschwellen zur Zuordnung. Mehrdeutige Einträge klärst du in der Vorschau. Ältere Dateien mit `settings.pets_enabled`, `settings.family_pet_mode`, `settings.family_pet_achievements` oder `settings.family_tablet_preferences` werden ebenfalls erkannt.
 
 Eine vollständige Exportdatei lässt sich als `config.yaml` beim ersten Start einer leeren Installation verwenden. Richte eine PIN für mindestens ein Administratorprofil oder die gewünschte Anmeldung separat ein. Der Export enthält die Einrichtung. Eine vollständige Wiederherstellung mit Buchungen und Erledigungen benötigt die SQLite-Sicherung sowie die separat gesicherten Medien und Servereinstellungen.
+
+## Erledigungen nachtragen
+
+In der **Wochenansicht** einen vergangenen Tag wählen. Über **Vorherige Woche** ist auch am Montag der Vortag erreichbar. Kinder können standardmäßig Aufgaben vom Vortag nachtragen. Unter **Verwaltung → Einstellungen → Familientablet** stehen deaktiviert, 1, 2, 3 und 7 Kalendertage zur Auswahl. Die Verwaltung kann in der Kinderübersicht über das Aufgabendatum auch ältere Erledigungen korrigieren.
+
+Nachträge sind beim ursprünglichen Aufgabendatum als **Nachgetragen** gekennzeichnet. Bei gemeinsamen Aufgaben bestätigen die Beteiligten ihre Mitarbeit. Foto- und Elternfreigaben gelten weiter. Punkte und Tierpunkte folgen den Regeln für den gewählten Tag. Versäumnisabzüge werden ausgeglichen, sobald die Aufgabe genehmigt ist. Ein tagesweiter Punktabzug wird ausgeglichen, wenn alle Pflicht- und Routineaufgaben des Tages erledigt oder entschuldigt sind. Ein geschlossener Serientag kann einen Meilenstein auslösen, auch wenn dieser erst an einem späteren Tag der wieder verbundenen Serie erreicht wird.
 
 ## Vollständige Datensicherung und Serverumzug
 
@@ -47,8 +53,8 @@ Zur Wiederherstellung ein ZIP auswählen, prüfen und die angezeigte Vorschau be
 ### Auf einen anderen Server umziehen
 
 1. Auf dem bisherigen Server das ZIP herunterladen. Auf dem Zielserver eine kompatible OpenChore-Version mit leerem Datenvolume starten. Die Zielinstallation beim ersten Start ohne YAML-Startdaten starten.
-2. Auf dem Zielserver `OPENCHORE_RESTORE_TOKEN` mit einem zufällig erzeugten, geheimen Wert von mindestens 24 Byte setzen. Docker Compose übernimmt diese Umgebungsvariable. Im Einrichtungsassistenten **Vorhandenes Backup wiederherstellen** öffnen, den Schlüssel eingeben, das ZIP prüfen und die Wiederherstellung bestätigen. Der Assistent verlangt eine leere Installation und einen gültigen Schlüssel.
-3. Nach dem Neustart mit dem wiederhergestellten Profil anmelden. Den einmalig verwendeten Wiederherstellungsschlüssel anschließend aus der Serverkonfiguration entfernen.
+2. Im Einrichtungsassistenten des Zielservers **Vorhandenes Backup wiederherstellen** wählen. Das ZIP hochladen, die Vorschau prüfen und die Wiederherstellung bestätigen. Dieser Weg ist nur bei einer vollständig leeren Installation verfügbar. Nach der Einrichtung ist die Wiederherstellung über die Verwaltung möglich und erfordert eine Administratoranmeldung.
+3. Nach dem Neustart mit einem wiederhergestellten Profil anmelden.
 
 `config.yaml`, Umgebungsvariablen, TLS-Schlüssel, Reverse-Proxy-Einstellungen, DNS und die öffentliche URL gehören zur Serverkonfiguration. OIDC-Anbieter benötigen ihre neuen Redirect-URLs und gegebenenfalls ein separat eingerichtetes Client-Secret. Bei einem Haushalt mit ausschließlicher OIDC-Anmeldung muss der Anbieter auf dem Zielserver vor der ersten Anmeldung eingerichtet sein. AI- und TTS-Zugangsdaten, Webhook-Ziele, Discord sowie der Freundes-Hub werden separat konfiguriert. Exportierte ausgehende Webhooks und Aufgabentrigger sind deaktiviert. Erstelle API-Tokens und externe Trigger-URLs neu und verknüpfe Freundesfamilien erneut. Profil-PINs bleiben erhalten.
 
@@ -65,6 +71,8 @@ Die ZIP-Dateien liegen im Verzeichnis `backups/` neben der Datenbank, mit Docker
 Ausgehend von Upstream-Schema 32 werden Family-Edition-Migrationen separat unter `migrations/family/` und in `family_schema_migrations` geführt. Upstream-Migrationen laufen weiterhin zuerst und behalten `schema_migrations`. Fork-Migration 001 legt eine Tabelle für Belohnungslimits und einen Index auf Einlösungen an und hält das Aktivierungsdatum für Serienboni fest. Fork-Migration 002 ergänzt ein unabhängiges Tierpunktebuch und SQLite-Trigger für Gutschriften, Rücknahmen und Erstattungen. Fork-Migration 003 speichert die Herkunft von Konfigurationsexporten und die Zuordnung importierter IDs. Die Migrationen schreiben keine vorhandenen Benutzer, Tiere, Aufgaben, Einlösungen, Erledigungen oder Punktebuchungen um. Ein Test simuliert Upstream-Version 33 nach den Fork-Migrationen und prüft beide Versionsstände. Wenn Upstream die Tabellen für Erledigungen, Einlösungen oder Punktebuchungen ersetzt, muss ein Upgrade-Test die Trigger mitprüfen. Falls die Tabellen neu aufgebaut werden, müssen die Trigger gegebenenfalls in einer neuen Fork-Migration wieder eingerichtet werden.
 
 Eine sofort gültige Erledigung, eine Freigabe und eine Entschuldigung speichern die Änderung, die Serienberechnung und eine gegebenenfalls fällige Serienprämie gemeinsam in einer SQLite-Transaktion. Scheitert die Buchung, kann der Vorgang nach dem Rollback erneut versucht werden. Die App zahlt keinen Meilenstein für einen Tag vor dem Aktivierungsdatum nach. Das Wiederherstellen einer bereits freigegebenen Erledigung aktualisiert die Serie ohne neue Prämie. Eine bereits gebuchte Prämie lässt sich separat in der Aktivität rückgängig machen. Webhooks werden nach dem Commit versendet.
+
+Fork-Migration 005 ergänzt die Nachtragskennzeichnung für neue Erledigungen und gemeinsame Erledigungsvorgänge. Vorhandene Erledigungen behalten ihre Daten und werden beim Upgrade nicht nachträglich gekennzeichnet.
 
 Lokale Prüfungen bleiben auf betroffene Komponenten beschränkt. Unter Windows können die bestehenden Vitest-Suites `tokens.test.ts` und `forms.test.ts` an der Umwandlung von Datei-URLs scheitern. Die bestehende i18n-Suite erwartet Englisch als erkannte Umgebungssprache. Die Playwright-Serverstartbefehle setzen eine POSIX-Shell voraus. Die vollständigen Suites und Image-Builds laufen in GitHub Actions unter Linux.
 

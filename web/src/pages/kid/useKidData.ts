@@ -23,6 +23,8 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
   const { t, i18n } = useTranslation();
   const userId = user?.id;
   const [today, setToday] = useState(() => localDateStr(new Date()));
+  const [selectedWeek, selectWeek] = useState<string | null>(null);
+  const week = selectedWeek ?? today;
   const [chores, setChores] = useState<ScheduledChore[] | null>(null);
   const [weekChores, setWeekChores] = useState<ScheduledChore[] | null>(null);
   const [streak, setStreak] = useState<UserStreakData | null>(null);
@@ -70,12 +72,12 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
   const loadWeek = useCallback(async () => {
     if (!userId) return;
     try {
-      setWeekChores(await api.users.getChores(userId, 'weekly', today));
+      setWeekChores(await api.users.getChores(userId, 'weekly', week));
     } catch (e) {
       console.error(e);
       setWeekChores(prev => prev ?? []);
     }
-  }, [userId, today]);
+  }, [userId, week]);
 
   const loadExtras = useCallback(async () => {
     if (!userId) return;
@@ -156,7 +158,7 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
    * the photo sheet or the celebration should open.
    */
   const toggle = useCallback(async (chore: ScheduledChore, opts2: { retry?: boolean; undo?: boolean } = {}): Promise<ToggleResult> => {
-    if (chore.date !== today) return {};
+    if (chore.date > today) return {};
     // A first-come chore a sibling took is theirs: unchecking it here would
     // undo their work and points, so only they or a parent can, and while
     // theirs waits for a grown-up nobody else can do it.
@@ -205,7 +207,7 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
         throw e;
       }
       await refreshAll();
-      return { finished: true };
+      return { finished: chore.date === today };
     } catch (err) {
       if (err instanceof APIError && (err.status === 400 || err.status === 422)) {
         // Validation errors surface through more specific paths (the photo sheet).
@@ -375,7 +377,7 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
   }, [farm, leaderboard, visitors]);
 
   return {
-    today, chores, weekChores, streak, points, rewards, redemptions, people,
+    today, week, selectWeek, chores, weekChores, streak, points, rewards, redemptions, people,
     farm, petPoints: farm?.enabled && farm.payment_mode === 'separate' ? petPoints : null,
     myPet: farm?.pets.find(p => p.user_id === userId) ?? null,
     leaderboard, visitors, gifts, goalCelebrations, farmPets,

@@ -248,8 +248,8 @@ func (e exporter) settings() error {
 	var on bool
 	var mode, legacyMode string
 	var deaths int
-	idle, color := 300, "auto"
-	tablet := TabletConfig{IdleSeconds: &idle, ColorMode: &color}
+	idle, color, backdate := 300, "auto", store.DefaultBackdateDays
+	tablet := TabletConfig{IdleSeconds: &idle, ColorMode: &color, BackdateDays: &backdate}
 	if err := e.each("SELECT key,value FROM app_settings", func(rows *sql.Rows) error {
 		var key, value string
 		if err := rows.Scan(&key, &value); err != nil {

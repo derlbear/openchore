@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"os"
+	"sync"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -16,10 +17,9 @@ import (
 
 // Auth bundles the authentication services the router needs.
 type Auth struct {
-	Sessions        *SessionManager
-	OIDC            *OIDCService
-	Backups         *backup.Service
-	SetupRestoreKey string
+	Sessions *SessionManager
+	OIDC     *OIDCService
+	Backups  *backup.Service
 	// Friends is the friend-families service; nil makes one (the caller
 	// that wants its background sync passes its own and starts it).
 	Friends *friends.Service
@@ -60,7 +60,8 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 	triggers := NewTriggerHandler(s)
 	tokens := NewTokenHandler(s)
 	setup := NewSetupHandler(s, auth.Sessions)
-	backups := backupHandler{service: auth.Backups, setupKey: auth.SetupRestoreKey}
+	backups := backupHandler{service: auth.Backups}
+	var setupLock sync.Mutex
 	reports := NewReportsHandler(s, dispatcher, discordNotifier, aiSvc)
 	authH := NewAuthHandler(s, auth.Sessions, dispatcher, auth.OIDC)
 	oidcH := auth.OIDC
@@ -107,8 +108,25 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 		r.Post("/hooks/trigger/{uuid}", triggers.FireTrigger)
 
 		// Initial setup (only works when no users exist)
-		r.Post("/setup", setup.Setup)
-		backups.public(r)
+		r.Group(func(r chi.Router) {
+			r.Use(func(next http.Handler) http.Handler {
+				return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+					if !setupLock.TryLock() {
+						backupError(w, backup.ErrBusy)
+						return
+					}
+					defer setupLock.Unlock()
+					if auth.Backups != nil && auth.Backups.Pending() {
+						backupError(w, backup.ErrBusy)
+						return
+					}
+					next.ServeHTTP(w, req)
+				})
+			})
+			r.Post("/setup", setup.Setup)
+			backups.setupRoutes(r)
+		})
+		r.Get("/backup/status", backups.status)
 
 		// Authenticated routes (session cookie, session bearer, or API token)
 		r.Group(func(r chi.Router) {

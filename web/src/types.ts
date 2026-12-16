@@ -482,6 +482,7 @@ export interface StreakRewardItem {
 }
 
 export interface ScheduledChore {
+  backdated?: boolean;
   family_task?: FamilyTaskProgress;
   schedule_id: number;
   chore_id: number;

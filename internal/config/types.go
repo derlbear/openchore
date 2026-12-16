@@ -25,8 +25,9 @@ type FarmConfig struct {
 }
 
 type TabletConfig struct {
-	IdleSeconds *int    `yaml:"idle_seconds,omitempty" json:"idle_seconds"`
-	ColorMode   *string `yaml:"color_mode,omitempty" json:"color_mode"`
+	IdleSeconds  *int    `yaml:"idle_seconds,omitempty" json:"idle_seconds"`
+	ColorMode    *string `yaml:"color_mode,omitempty" json:"color_mode"`
+	BackdateDays *int    `yaml:"backdate_days,omitempty" json:"backdate_days"`
 }
 
 // AuthConfig holds runtime authentication settings. Unlike the seed sections

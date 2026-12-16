@@ -527,7 +527,7 @@ func scheduledChoresForUser(ctx context.Context, q FamilyTaskDB, userID int64, d
 			cs.id, c.id, c.title, c.description, c.category, c.icon, c.points_value, c.missed_penalty_value, c.estimated_minutes, c.requires_approval, c.requires_photo, c.photo_source, c.auto_complete,
 			cs.assignment_type, cs.available_at, cs.due_by, cs.expiry_penalty, cs.expiry_penalty_value,
 			cs.day_of_week, cs.specific_date,
-			cc.id, cc.completed_at, cc.photo_url, cc.status, cc.ai_feedback,
+			cc.id, cc.completed_at, cc.photo_url, cc.status, cc.ai_feedback, COALESCE(cc.family_backdated,0),
 			c.tts_audio_url,
 			(SELECT u2.name FROM chore_completions cc2
 			 JOIN chore_schedules cs2 ON cs2.id = cc2.chore_schedule_id
@@ -596,7 +596,7 @@ func scheduledChoresForUser(ctx context.Context, q FamilyTaskDB, userID int64, d
 				&sc.PointsValue, &sc.MissedPenaltyValue, &sc.EstimatedMinutes, &reqApp, &reqPho, &sc.PhotoSource, &sc.AutoComplete, &sc.AssignmentType, &sc.AvailableAt, &sc.DueBy,
 				&sc.ExpiryPenalty, &sc.ExpiryPenaltyValue,
 				&dayOfWeek, &specificDate,
-				&compID, &completedAt, &photoURL, &compStatus, &aiFeedback,
+				&compID, &completedAt, &photoURL, &compStatus, &aiFeedback, &sc.Backdated,
 				&sc.TTSAudioURL, &siblingName); err != nil {
 				rows.Close()
 				return nil, err
@@ -693,15 +693,21 @@ func (s *Store) CompleteChoreAndCreditPoints(ctx context.Context, cc *model.Chor
 	}
 
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO chore_completions (chore_schedule_id, completed_by, status, photo_url, completion_date, ai_feedback, ai_confidence, approved_by, approved_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		cc.ChoreScheduleID, cc.CompletedBy, cc.Status, cc.PhotoURL, cc.CompletionDate, cc.AIFeedback, cc.AIConfidence, cc.ApprovedBy, cc.ApprovedAt)
+		`INSERT INTO chore_completions (chore_schedule_id, completed_by, status, photo_url, completion_date, ai_feedback, ai_confidence, approved_by, approved_at, family_backdated)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		cc.ChoreScheduleID, cc.CompletedBy, cc.Status, cc.PhotoURL, cc.CompletionDate, cc.AIFeedback, cc.AIConfidence, cc.ApprovedBy, cc.ApprovedAt, cc.Backdated)
 	if err != nil {
 		return err
 	}
 	cc.ID, _ = res.LastInsertId()
 
 	if cc.Status == model.StatusApproved {
+		if cc.Backdated {
+			pts, err = backdatedPoints(ctx, tx, cc.ID, cc.CompletedBy, cc.CompletionDate)
+			if err != nil {
+				return err
+			}
+		}
 		if pts > 0 {
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note)
@@ -760,11 +766,20 @@ func (s *Store) ApproveCompletionAndCreditPoints(ctx context.Context, completion
 		return nil, ErrNotPending
 	}
 
-	if pts > 0 {
-		var userID int64
-		if err := tx.QueryRowContext(ctx, `SELECT completed_by FROM chore_completions WHERE id = ?`, completionID).Scan(&userID); err != nil {
+	var userID int64
+	var date string
+	var backdated bool
+	if err := tx.QueryRowContext(ctx, `SELECT completed_by,completion_date,family_backdated
+		FROM chore_completions WHERE id=?`, completionID).Scan(&userID, &date, &backdated); err != nil {
+		return nil, err
+	}
+	if backdated {
+		pts, err = backdatedPoints(ctx, tx, completionID, userID, normalizeDate(date))
+		if err != nil {
 			return nil, err
 		}
+	}
+	if pts > 0 {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note)
 			 VALUES (?, ?, ?, ?, '')`,
@@ -983,6 +998,18 @@ func (s *Store) UncompleteChoreAndDebitPoints(ctx context.Context, scheduleID in
 		}
 	}
 
+	if updated > 0 && completionID > 0 {
+		var backdated bool
+		if err := tx.QueryRowContext(ctx, "SELECT family_backdated FROM chore_completions WHERE id=?", completionID).Scan(&backdated); err != nil {
+			return err
+		}
+		if backdated {
+			if err := undoBackdatedRefunds(ctx, tx, scheduleID, userID, completionDate); err != nil {
+				return err
+			}
+		}
+	}
+
 	return tx.Commit()
 }
 
@@ -1011,7 +1038,7 @@ func (s *Store) DeleteCompletion(ctx context.Context, id int64) error {
 
 // ReviveCompletionAndReverseDebits atomically revives a soft-deleted completion,
 // removes chore_uncomplete debits, and restores auto-contributions in a single transaction.
-func (s *Store) ReviveCompletionAndReverseDebits(ctx context.Context, id int64) error {
+func (s *Store) ReviveCompletionAndReverseDebits(ctx context.Context, id int64, backdated bool) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -1021,8 +1048,9 @@ func (s *Store) ReviveCompletionAndReverseDebits(ctx context.Context, id int64) 
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE chore_completions
 		   SET uncompleted_at = NULL,
-		       completed_at   = CURRENT_TIMESTAMP
-		 WHERE id = ?`, id); err != nil {
+		       completed_at   = CURRENT_TIMESTAMP,
+		       family_backdated = family_backdated OR ?
+		 WHERE id = ?`, backdated, id); err != nil {
 		return err
 	}
 
@@ -1111,14 +1139,14 @@ func (s *Store) GetSchedule(ctx context.Context, id int64) (*model.ChoreSchedule
 func (s *Store) GetCompletionForScheduleDate(ctx context.Context, scheduleID int64, completionDate string) (*model.ChoreCompletion, error) {
 	cc := &model.ChoreCompletion{}
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, chore_schedule_id, completed_by, status, photo_url, approved_by, approved_at, completed_at, completion_date, ai_feedback, ai_confidence, ai_complete, uncompleted_at
+		`SELECT id, chore_schedule_id, completed_by, status, photo_url, approved_by, approved_at, completed_at, completion_date, ai_feedback, ai_confidence, ai_complete, uncompleted_at, family_backdated
 		 FROM chore_completions WHERE chore_schedule_id = ? AND completion_date = ?
 		 ORDER BY uncompleted_at IS NOT NULL,
 		   CASE status WHEN 'approved' THEN 1 WHEN 'excused' THEN 2 WHEN 'pending' THEN 3 ELSE 4 END,
 		   id
 		 LIMIT 1`,
 		scheduleID, completionDate).
-		Scan(&cc.ID, &cc.ChoreScheduleID, &cc.CompletedBy, &cc.Status, &cc.PhotoURL, &cc.ApprovedBy, &cc.ApprovedAt, &cc.CompletedAt, &cc.CompletionDate, &cc.AIFeedback, &cc.AIConfidence, &cc.AIComplete, &cc.UncompletedAt)
+		Scan(&cc.ID, &cc.ChoreScheduleID, &cc.CompletedBy, &cc.Status, &cc.PhotoURL, &cc.ApprovedBy, &cc.ApprovedAt, &cc.CompletedAt, &cc.CompletionDate, &cc.AIFeedback, &cc.AIConfidence, &cc.AIComplete, &cc.UncompletedAt, &cc.Backdated)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -1129,9 +1157,9 @@ func (s *Store) GetCompletionForScheduleDate(ctx context.Context, scheduleID int
 func (s *Store) GetCompletion(ctx context.Context, id int64) (*model.ChoreCompletion, error) {
 	cc := &model.ChoreCompletion{}
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, chore_schedule_id, completed_by, status, photo_url, approved_by, approved_at, completed_at, completion_date, ai_feedback, ai_confidence, ai_complete, uncompleted_at
+		`SELECT id, chore_schedule_id, completed_by, status, photo_url, approved_by, approved_at, completed_at, completion_date, ai_feedback, ai_confidence, ai_complete, uncompleted_at, family_backdated
 		 FROM chore_completions WHERE id = ?`, id).
-		Scan(&cc.ID, &cc.ChoreScheduleID, &cc.CompletedBy, &cc.Status, &cc.PhotoURL, &cc.ApprovedBy, &cc.ApprovedAt, &cc.CompletedAt, &cc.CompletionDate, &cc.AIFeedback, &cc.AIConfidence, &cc.AIComplete, &cc.UncompletedAt)
+		Scan(&cc.ID, &cc.ChoreScheduleID, &cc.CompletedBy, &cc.Status, &cc.PhotoURL, &cc.ApprovedBy, &cc.ApprovedAt, &cc.CompletedAt, &cc.CompletionDate, &cc.AIFeedback, &cc.AIConfidence, &cc.AIComplete, &cc.UncompletedAt, &cc.Backdated)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -1658,14 +1686,7 @@ func (s *Store) ReversePointTransaction(ctx context.Context, txnID int64) (*mode
 	// in, as long as the goal is still active; otherwise they stay spendable.
 	if orig.Reason == model.ReasonPointsDecay && orig.IdempotencyKey != nil {
 		if parts := strings.SplitN(*orig.IdempotencyKey, ":", 3); len(parts) == 3 && parts[0] == "points_decay" {
-			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note, reverses_id)
-				 SELECT g.user_id, -g.amount, g.reason, g.reference_id, 'Undone', g.id
-				 FROM point_transactions g
-				 JOIN reward_commitments rc ON rc.id = g.reference_id
-				 WHERE g.user_id = ? AND g.reason = ? AND g.note = ? AND rc.status = ?
-				   AND NOT EXISTS (SELECT 1 FROM point_transactions r WHERE r.reverses_id = g.id)`,
-				orig.UserID, model.ReasonGoalBreak, decayReclaimNote(parts[2]), model.CommitmentActive); err != nil {
+			if err := restoreDecaySavings(ctx, tx, orig.UserID, parts[2], "Undone"); err != nil {
 				return nil, err
 			}
 		}
@@ -3515,6 +3536,16 @@ var ErrDecayAlreadyApplied = fmt.Errorf("points decay already applied for this u
 // happens in one transaction: if the idempotency key rejects the decay row,
 // the clawback is rolled back with it.
 func (s *Store) DebitDecayWithClawback(ctx context.Context, userID int64, amount int, date, note string) (int, []DecayClawback, error) {
+	return s.debitDecay(ctx, userID, amount, date, note, false)
+}
+
+// DebitMissedDayDecay rechecks the day inside the debit transaction so a
+// completion submitted after the background scan cannot be charged.
+func (s *Store) DebitMissedDayDecay(ctx context.Context, userID int64, amount int, date, note string) (int, []DecayClawback, error) {
+	return s.debitDecay(ctx, userID, amount, date, note, true)
+}
+
+func (s *Store) debitDecay(ctx context.Context, userID int64, amount int, date, note string, whenMissed bool) (int, []DecayClawback, error) {
 	if amount <= 0 {
 		return 0, nil, nil
 	}
@@ -3524,6 +3555,19 @@ func (s *Store) DebitDecayWithClawback(ctx context.Context, userID int64, amount
 		return 0, nil, err
 	}
 	defer tx.Rollback()
+
+	if whenMissed {
+		chores, err := scheduledChoresForUser(ctx, tx, userID, []string{date}, time.Now())
+		if err != nil {
+			return 0, nil, err
+		}
+		if !slices.ContainsFunc(chores, func(c model.ScheduledChore) bool {
+			return model.CountsTowardDay(c.Category) && !c.Completed &&
+				(c.FamilyTask == nil || (c.FamilyTask.End == date && c.FamilyTask.AttemptID == 0))
+		}) {
+			return 0, nil, nil
+		}
+	}
 
 	var spendable int
 	if err := tx.QueryRowContext(ctx,
@@ -3658,8 +3702,10 @@ func (s *Store) DebitMissedChore(ctx context.Context, userID int64, scheduleID i
 	// successful no-op so callers don't have to distinguish the race.
 	_, err := s.db.ExecContext(ctx,
 		`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note, idempotency_key)
-		 VALUES (?, ?, 'missed_chore', ?, ?, ?)`,
-		userID, -amount, scheduleID, "Penalty for missed chore on "+date, key)
+		 SELECT ?, ?, 'missed_chore', ?, ?, ?
+		 WHERE NOT EXISTS (SELECT 1 FROM chore_completions
+			WHERE chore_schedule_id=? AND completion_date=? AND uncompleted_at IS NULL)`,
+		userID, -amount, scheduleID, "Penalty for missed chore on "+date, key, scheduleID, date)
 	if err != nil {
 		if isUniqueConstraintErr(err) {
 			return nil
@@ -3776,8 +3822,10 @@ func (s *Store) CompleteFCFSSiblings(ctx context.Context, groupID string, comple
 
 	for _, sid := range siblingIDs {
 		_, err := s.db.ExecContext(ctx,
-			`INSERT INTO chore_completions (chore_schedule_id, completed_by, status, completion_date) VALUES (?, ?, 'approved', ?)`,
-			sid, completedByUserID, date)
+			`INSERT INTO chore_completions (chore_schedule_id, completed_by, status, completion_date, family_backdated)
+			 SELECT ?, ?, 'approved', ?, family_backdated FROM chore_completions
+			 WHERE chore_schedule_id=? AND completion_date=? AND status='approved' AND uncompleted_at IS NULL
+			 ORDER BY id LIMIT 1`, sid, completedByUserID, date, excludeScheduleID, date)
 		if err != nil {
 			return err
 		}

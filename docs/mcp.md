@@ -80,8 +80,9 @@ webhooks and their delivery logs, API tokens, sign-in providers and options,
 AI and read-aloud configuration.
 
 **Family tablet**: `get_family_tablet_preferences` reads the inactivity timeout
-for children and the household colour mode. `set_family_tablet_preferences`
-requires both values, so read the current settings first when changing just one.
+for children, the household colour mode and the number of days children can
+backdate chores. `set_family_tablet_preferences` requires the timeout and colour
+mode. Omit `backdate_days` to keep its current value.
 
 ### Unassigning keeps history
 

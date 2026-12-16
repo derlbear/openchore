@@ -23,20 +23,19 @@ func TestBackupPermissions(t *testing.T) {
 	d := webhook.NewDispatcher(env.store)
 	sessions := api.NewSessionManager(testSessionSecret)
 	s := &backup.Service{DB: env.db, Root: filepath.Join(dir, "backups"), Restart: func() {}}
-	key := strings.Repeat("x", 28)
 	router, _, _ := api.NewRouter(env.store, d, api.Auth{
-		Sessions: sessions, OIDC: api.NewOIDCService(env.store, sessions, d, nil), Backups: s, SetupRestoreKey: key,
+		Sessions: sessions, OIDC: api.NewOIDCService(env.store, sessions, d, nil), Backups: s,
 	})
 	env.server = httptest.NewServer(router)
 	t.Cleanup(env.server.Close)
 	setup := "/api/setup/restore/preview"
-	env.expectStatus(t, "POST", setup, nil, nil, http.StatusForbidden).Body.Close()
-	headers := map[string]string{"X-OpenChore-Restore-Key": key}
-	// With the key and an empty database, the request reaches ZIP validation.
-	env.expectStatus(t, "POST", setup, nil, headers, http.StatusBadRequest).Body.Close()
+	// A fresh installation reaches ZIP validation without credentials.
+	env.expectStatus(t, "POST", setup, nil, nil, http.StatusBadRequest).Body.Close()
+	env.expectStatus(t, "POST", setup, nil, map[string]string{"Origin": "https://example.invalid"}, http.StatusForbidden).Body.Close()
 	env.createAdmin(t)
 	kid := env.createChild(t, "Child")
-	env.expectStatus(t, "POST", setup, nil, headers, http.StatusConflict).Body.Close()
+	env.expectStatus(t, "POST", setup, nil, nil, http.StatusConflict).Body.Close()
+	env.expectStatus(t, "POST", "/api/setup/restore/confirm", nil, nil, http.StatusConflict).Body.Close()
 	env.expectStatus(t, "GET", "/api/backup/saved", nil, nil, http.StatusUnauthorized).Body.Close()
 	env.expectStatus(t, "GET", "/api/backup/download", nil, childHeaders(kid), http.StatusForbidden).Body.Close()
 	env.expectStatus(t, "POST", "/api/backup/confirm", nil, childHeaders(kid), http.StatusForbidden).Body.Close()
@@ -54,6 +53,81 @@ func TestBackupPermissions(t *testing.T) {
 	if stored != schedule {
 		t.Fatalf("schedule = %+v, want %+v", stored, schedule)
 	}
+}
+
+func TestFreshSetupRestoreWithoutCredentials(t *testing.T) {
+	dir := t.TempDir()
+	source := setupTestDSN(t, filepath.Join(dir, "source.db"))
+	source.createAdmin(t)
+	source.createChild(t, "Previous profile")
+	env := setupTestDSN(t, filepath.Join(dir, "target.db"))
+	dispatcher := webhook.NewDispatcher(env.store)
+	sessions := api.NewSessionManager(testSessionSecret)
+	s := &backup.Service{DB: env.db, Root: filepath.Join(dir, "backups"), Restart: func() {},
+		Codec: backup.Codec{Version: "test", Versions: migrations.BackupVersions(), MediaRoot: filepath.Join(dir, "media")}}
+	router, _, _ := api.NewRouter(env.store, dispatcher, api.Auth{
+		Sessions: sessions, OIDC: api.NewOIDCService(env.store, sessions, dispatcher, nil), Backups: s,
+	})
+	env.server = httptest.NewServer(router)
+	t.Cleanup(env.server.Close)
+	archive := filepath.Join(dir, "source.zip")
+	if err := s.Codec.Create(t.Context(), source.db, archive); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, upload := io.Pipe()
+	previewRequest := httptest.NewRequest("POST", "/api/setup/restore/preview", file)
+	previewResponse := httptest.NewRecorder()
+	started := make(chan struct{})
+	previewRequest.Body = &notifyReadCloser{ReadCloser: previewRequest.Body, started: started}
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		router.ServeHTTP(previewResponse, previewRequest)
+	}()
+	defer upload.Close()
+	select {
+	case <-started:
+	case <-finished:
+		t.Fatalf("preview rejected before reading archive: %d", previewResponse.Code)
+	}
+	env.expectStatus(t, "POST", "/api/setup", nil, nil, http.StatusServiceUnavailable).Body.Close()
+	if _, err := upload.Write(data); err != nil {
+		t.Fatal(err)
+	}
+	upload.Close()
+	<-finished
+	if previewResponse.Code != http.StatusOK {
+		t.Fatalf("preview = %d, %s", previewResponse.Code, previewResponse.Body.String())
+	}
+	var preview backup.Preview
+	decodeBody(t, previewResponse.Result(), &preview)
+	if preview.Users != 2 || s.Pending() {
+		t.Fatalf("unexpected preview: %+v", preview)
+	}
+	path := "/api/setup/restore/confirm"
+	env.expectStatus(t, "POST", path, map[string]any{"id": preview.ID}, nil, http.StatusConflict).Body.Close()
+	env.expectStatus(t, "POST", path, map[string]any{"id": preview.ID, "confirm": true}, nil, http.StatusAccepted).Body.Close()
+	if !s.Pending() {
+		t.Fatal("restore was not queued")
+	}
+	env.expectStatus(t, "POST", "/api/setup", nil, nil, http.StatusServiceUnavailable).Body.Close()
+}
+
+type notifyReadCloser struct {
+	io.ReadCloser
+	started chan struct{}
+}
+
+func (r *notifyReadCloser) Read(b []byte) (int, error) {
+	if r.started != nil {
+		close(r.started)
+		r.started = nil
+	}
+	return r.ReadCloser.Read(b)
 }
 
 func TestSavedBackupActions(t *testing.T) {

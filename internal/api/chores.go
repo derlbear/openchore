@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -407,8 +408,10 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	now := time.Now()
+	today := now.Format(model.DateFormat)
 	if req.CompletionDate == "" {
-		req.CompletionDate = time.Now().Format(model.DateFormat)
+		req.CompletionDate = today
 	}
 
 	// Get the schedule to check time lock
@@ -434,6 +437,27 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actingForOther := caller.Role == model.RoleAdmin && completedBy != caller.ID
+	ok, err := h.store.CanCompleteOn(r.Context(), req.CompletionDate, now, caller.Role == model.RoleAdmin)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to check completion date")
+		return
+	}
+	if !ok {
+		writeError(w, http.StatusUnprocessableEntity, "completion date is outside the allowed period")
+		return
+	}
+	backdated := req.CompletionDate < today
+	if backdated || caller.Role != model.RoleAdmin || schedule.SpecificDate != nil || schedule.RecurrenceInterval != nil || schedule.StartDate != nil || schedule.EndDate != nil {
+		chores, err := h.store.GetScheduledChoresForUser(r.Context(), schedule.AssignedTo, []string{req.CompletionDate}, now)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to check schedule date")
+			return
+		}
+		if !slices.ContainsFunc(chores, func(c model.ScheduledChore) bool { return c.ScheduleID == scheduleID }) {
+			writeError(w, http.StatusUnprocessableEntity, "chore was not scheduled for this date")
+			return
+		}
+	}
 
 	// Fetch chore details to check category and requirements
 	chore, _ := h.store.GetChore(r.Context(), schedule.ChoreID)
@@ -445,9 +469,8 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Enforce time lock
-	now := time.Now()
 	nowTime := now.Format("15:04")
-	if schedule.AvailableAt != nil && *schedule.AvailableAt != "" {
+	if !backdated && schedule.AvailableAt != nil && *schedule.AvailableAt != "" {
 		if nowTime < *schedule.AvailableAt {
 			writeError(w, http.StatusUnprocessableEntity, "this chore isn't available until "+*schedule.AvailableAt)
 			return
@@ -529,7 +552,7 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 			// them as fresh retry targets by hard-deleting and falling
 			// through to the normal complete flow.
 			if existing.Status == model.StatusApproved || existing.Status == model.StatusPending {
-				if err := h.store.ReviveCompletionAndReverseDebits(r.Context(), existing.ID); err != nil {
+				if err := h.store.ReviveCompletionAndReverseDebits(r.Context(), existing.ID, backdated); err != nil {
 					writeError(w, http.StatusInternalServerError, "failed to revive completion")
 					return
 				}
@@ -589,6 +612,7 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 				// duplicate events. Revisit if product needs differ.
 				// Clear uncompleted_at on the returned payload too
 				existing.UncompletedAt = nil
+				existing.Backdated = existing.Backdated || backdated
 				writeJSON(w, http.StatusCreated, existing)
 				return
 			}
@@ -631,6 +655,7 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		Status:          status,
 		PhotoURL:        req.PhotoURL,
 		CompletionDate:  req.CompletionDate,
+		Backdated:       backdated,
 		ApprovedBy:      approvedBy,
 		ApprovedAt:      approvedAt,
 	}
@@ -771,6 +796,16 @@ func (h *ChoreHandler) Uncomplete(w http.ResponseWriter, r *http.Request) {
 	dateStr := r.URL.Query().Get("date")
 	if dateStr == "" {
 		dateStr = time.Now().Format(model.DateFormat)
+	}
+	user := UserFromContext(r.Context())
+	ok, err := h.store.CanCompleteOn(r.Context(), dateStr, time.Now(), user.Role == model.RoleAdmin)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to check completion date")
+		return
+	}
+	if !ok {
+		writeError(w, http.StatusUnprocessableEntity, "completion date is outside the allowed period")
+		return
 	}
 	if status, msg := h.uncomplete(r, scheduleID, dateStr); status != 0 {
 		writeError(w, status, msg)

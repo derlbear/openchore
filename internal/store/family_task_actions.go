@@ -49,7 +49,11 @@ func (s *Store) ActOnFamilyTask(ctx context.Context, schedule, caller int64, adm
 	if a.action.Date == "" {
 		a.action.Date = a.today
 	}
-	if a.action.Date > a.today || (!admin && a.action.Date != a.today) {
+	allowed, err := canCompleteOn(ctx, tx, a.action.Date, now, admin)
+	if err != nil {
+		return err
+	}
+	if !allowed {
 		return ErrFamilyTaskConflict
 	}
 	var ok bool
@@ -77,9 +81,6 @@ func (s *Store) ActOnFamilyTask(ctx context.Context, schedule, caller int64, adm
 }
 
 func (a taskAction) submit() error {
-	if a.action.Date != a.today && !a.admin {
-		return ErrFamilyTaskConflict
-	}
 	if a.photo && a.action.PhotoURL == "" && !a.admin {
 		return ErrFamilyTaskInvalid
 	}
@@ -91,8 +92,8 @@ func (a taskAction) submit() error {
 		return ErrFamilyTaskConflict
 	}
 	scope := taskScope(a.plan.Mode, a.member.UserID)
-	res, err := a.tx.ExecContext(a.ctx, `INSERT INTO family_task_attempts(plan_id,window_start,scope,slot,work_date,started_by,status,photo_url)
-		VALUES(?,?,?,?,?,?,'waiting',?)`, a.plan.ID, a.window.Start, scope, progress.NextSlot, a.action.Date, a.member.UserID, a.action.PhotoURL)
+	res, err := a.tx.ExecContext(a.ctx, `INSERT INTO family_task_attempts(plan_id,window_start,scope,slot,work_date,started_by,status,photo_url,family_backdated)
+		VALUES(?,?,?,?,?,?,'waiting',?,?)`, a.plan.ID, a.window.Start, scope, progress.NextSlot, a.action.Date, a.member.UserID, a.action.PhotoURL, a.action.Date < a.today)
 	if err != nil {
 		return err
 	}
@@ -127,7 +128,7 @@ func (a taskAction) changeAttempt() error {
 	}
 	switch a.action.Action {
 	case "confirm":
-		if state != "waiting" || (!a.admin && a.today > a.window.End) {
+		if state != "waiting" {
 			return ErrFamilyTaskConflict
 		}
 		res, err := a.tx.ExecContext(a.ctx, `UPDATE family_task_participation SET state='confirmed'
@@ -296,8 +297,8 @@ func (a taskAction) writeCompletions(id int64, date string) error {
 		return err
 	}
 	for _, p := range entries {
-		res, err := a.tx.ExecContext(a.ctx, `INSERT INTO chore_completions(chore_schedule_id,completed_by,status,completion_date,photo_url)
-			VALUES (?,?,'approved',?,?)`, p.schedule, p.user, date, p.photo)
+		res, err := a.tx.ExecContext(a.ctx, `INSERT INTO chore_completions(chore_schedule_id,completed_by,status,completion_date,photo_url,family_backdated)
+			SELECT ?,?,'approved',?,?,family_backdated FROM family_task_attempts WHERE id=?`, p.schedule, p.user, date, p.photo, id)
 		if err != nil {
 			return err
 		}
@@ -338,6 +339,11 @@ func (a taskAction) refresh(user int64, date string, award bool) error {
 				break
 			}
 		}
+		if award && a.window.End < a.today {
+			if err := refundResolvedDayDecay(a.ctx, a.tx, user, a.window.End); err != nil {
+				return err
+			}
+		}
 	}
 	streakDate := a.today
 	if award && a.window.End <= a.today {
@@ -371,6 +377,12 @@ func reverseFamilyCompletion(ctx context.Context, tx *sql.Tx, id int64) error {
 }
 
 func undoFamilyAttempt(ctx context.Context, tx *sql.Tx, id int64, today string) error {
+	var backdated bool
+	var deadline string
+	if err := tx.QueryRowContext(ctx, `SELECT a.family_backdated,date(a.window_start, '+'||(p.last_day-p.first_day)||' days')
+		FROM family_task_attempts a JOIN family_task_plans p ON p.id=a.plan_id WHERE a.id=?`, id).Scan(&backdated, &deadline); err != nil {
+		return err
+	}
 	rows, err := tx.QueryContext(ctx, `SELECT completion_id FROM family_task_participation WHERE attempt_id=? AND completion_id IS NOT NULL`, id)
 	if err != nil {
 		return err
@@ -397,6 +409,16 @@ func undoFamilyAttempt(ctx context.Context, tx *sql.Tx, id int64, today string) 
 		return err
 	}
 	for _, u := range users {
+		if backdated && deadline < today {
+			var schedule int64
+			if err := tx.QueryRowContext(ctx, `SELECT m.schedule_id FROM family_task_members m
+				JOIN family_task_attempts a ON a.plan_id=m.plan_id WHERE a.id=? AND m.user_id=?`, id, u).Scan(&schedule); err != nil {
+				return err
+			}
+			if err := undoBackdatedRefunds(ctx, tx, schedule, u, deadline); err != nil {
+				return err
+			}
+		}
 		if _, err := refreshStreakTx(ctx, tx, u, today, false); err != nil {
 			return err
 		}

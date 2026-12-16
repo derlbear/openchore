@@ -95,12 +95,14 @@ func reconcileTaskPoints(ctx context.Context, tx *sql.Tx, user int64, date strin
 	return nil
 }
 
+const taskPenaltyRefundNote = "Penalty waived: task window resolved"
+
 func waiveFamilyPenalty(ctx context.Context, tx *sql.Tx, schedule, user int64, date string) error {
 	key := missedChorePenaltyKey(user, schedule, date)
 	_, err := tx.ExecContext(ctx, `INSERT INTO point_transactions(user_id,amount,reason,reference_id,note,idempotency_key,reverses_id)
-		SELECT user_id,-amount,'admin_adjust',reference_id,'Penalty waived: task window resolved',?,id
+		SELECT user_id,-amount,'admin_adjust',reference_id,?,?,id
 		FROM point_transactions WHERE idempotency_key=? AND reason='missed_chore'
-		ON CONFLICT DO NOTHING`, "waived:"+key, key)
+		ON CONFLICT DO NOTHING`, taskPenaltyRefundNote, "waived:"+key, key)
 	return err
 }
 

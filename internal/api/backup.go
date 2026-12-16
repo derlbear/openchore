@@ -1,7 +1,6 @@
 package api
 
 import (
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"mime"
@@ -14,8 +13,7 @@ import (
 )
 
 type backupHandler struct {
-	service  *backup.Service
-	setupKey string
+	service *backup.Service
 }
 
 func (h backupHandler) routes(r chi.Router) {
@@ -31,10 +29,9 @@ func (h backupHandler) routes(r chi.Router) {
 	r.With(h.admin).Post("/backup/confirm", h.confirm(false))
 }
 
-func (h backupHandler) public(r chi.Router) {
+func (h backupHandler) setupRoutes(r chi.Router) {
 	r.With(h.setupOnly).Post("/setup/restore/preview", h.preview(true))
 	r.With(h.setupOnly).Post("/setup/restore/confirm", h.confirm(true))
-	r.Get("/backup/status", h.status)
 }
 
 func (h backupHandler) admin(next http.Handler) http.Handler {
@@ -55,9 +52,8 @@ func (h backupHandler) admin(next http.Handler) http.Handler {
 func (h backupHandler) setupOnly(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
-		if h.service == nil || len(h.setupKey) < 24 ||
-			subtle.ConstantTimeCompare([]byte(h.setupKey), []byte(r.Header.Get("X-OpenChore-Restore-Key"))) != 1 {
-			writeJSON(w, http.StatusForbidden, map[string]string{"code": "setup_key"})
+		if h.service == nil {
+			backupError(w, backup.ErrBusy)
 			return
 		}
 		empty, err := h.service.Empty(r.Context())

@@ -35,18 +35,18 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 const setupPath = (setup: boolean) => setup ? '/setup/restore' : '/backup';
 const savedPath = (name: string) => `/backup/saved/${encodeURIComponent(name)}`;
-const json = (body: unknown, key?: string): RequestInit => ({
+const json = (body: unknown): RequestInit => ({
   method: 'POST',
   body: JSON.stringify(body),
-  headers: { 'Content-Type': 'application/json', ...(key ? { 'X-OpenChore-Restore-Key': key } : {}) },
+  headers: { 'Content-Type': 'application/json' },
 });
 
 export const backups = {
-  preview: (file: File, setup: boolean, key: string) => request<BackupPreview>(`${setupPath(setup)}/preview`, {
+  preview: (file: File, setup: boolean) => request<BackupPreview>(`${setupPath(setup)}/preview`, {
     method: 'POST', body: file,
-    headers: { 'Content-Type': 'application/zip', ...(setup ? { 'X-OpenChore-Restore-Key': key } : {}) },
+    headers: { 'Content-Type': 'application/zip' },
   }),
-  confirm: (id: string, setup: boolean, key: string) => request(`${setupPath(setup)}/confirm`, json({ id, confirm: true }, setup ? key : undefined)),
+  confirm: (id: string, setup: boolean) => request(`${setupPath(setup)}/confirm`, json({ id, confirm: true })),
   status: (id: string) => request<{ state: 'pending' | 'done' | 'failed' }>('/backup/status', { headers: { 'X-OpenChore-Restore-ID': id } }),
   list: () => request<SavedBackup[]>('/backup/saved'),
   save: () => request<void>('/backup/saved', { method: 'POST' }),

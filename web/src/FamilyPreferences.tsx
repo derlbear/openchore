@@ -5,9 +5,10 @@ import type { HouseMode } from './design/types';
 export interface FamilyPreferences {
   idle_seconds: number;
   color_mode: HouseMode;
+  backdate_days: number;
 }
 
-const defaults: FamilyPreferences = { idle_seconds: 300, color_mode: 'auto' };
+const defaults: FamilyPreferences = { idle_seconds: 300, color_mode: 'auto', backdate_days: 1 };
 const FamilyPreferencesContext = createContext({ preferences: defaults, save: async (_next: FamilyPreferences) => {} });
 
 export function FamilyPreferencesProvider({ children }: { children: ReactNode }) {
@@ -19,7 +20,8 @@ export function FamilyPreferencesProvider({ children }: { children: ReactNode })
       const request = ++revision.current;
       return api.family.preferences().then(value => {
         if (active && request === revision.current) {
-          setPreferences(current => current.color_mode === value.color_mode && current.idle_seconds === value.idle_seconds ? current : value);
+          setPreferences(current => current.color_mode === value.color_mode && current.idle_seconds === value.idle_seconds &&
+            current.backdate_days === value.backdate_days ? current : { ...defaults, ...value });
         }
       }).catch(() => {});
     };

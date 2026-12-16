@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { backups, BackupError, type BackupPreview, type BackupSchedule, type SavedBackup } from '../../backupApi';
 import ui from './ui.module.css';
@@ -18,13 +18,11 @@ interface SavedArchives {
 export function RestoreBackup({ setup = false, archives }: { setup?: boolean; archives?: SavedArchives }) {
   const { t, i18n } = useTranslation();
   const [file, setFile] = useState<File | null>(null);
-  const [key, setKey] = useState('');
   const [preview, setPreview] = useState<BackupPreview | null>(null);
   const [previewName, setPreviewName] = useState('');
   const [working, setWorking] = useState(false);
   const [running, setRunning] = useState('');
   const [error, setError] = useState('');
-  const setupKeyId = useId();
   const previewHeading = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
@@ -71,7 +69,7 @@ export function RestoreBackup({ setup = false, archives }: { setup?: boolean; ar
       const archive = 'kind' in source;
       const result = archive
         ? await backups.previewSaved(source.name)
-        : await backups.preview(source, setup, key);
+        : await backups.preview(source, setup);
       setPreview(result);
       setPreviewName(archive ? source.name : '');
     } catch (e) {
@@ -85,9 +83,8 @@ export function RestoreBackup({ setup = false, archives }: { setup?: boolean; ar
     setWorking(true);
     setError('');
     try {
-      await backups.confirm(preview.id, setup, key);
+      await backups.confirm(preview.id, setup);
       setRunning(preview.id);
-      setKey('');
       setPreview(null);
     } catch (e) {
       setError(errorCode(e));
@@ -137,21 +134,13 @@ export function RestoreBackup({ setup = false, archives }: { setup?: boolean; ar
           )}
         </section>
       )}
-      {setup && (
-        <div className={ui.field}>
-          <label className={ui.label} htmlFor={setupKeyId}>{t(`${prefix}.setupKey`)}</label>
-          <input id={setupKeyId} aria-describedby={`${setupKeyId}-help`} className={ui.input} type="password" autoComplete="off" disabled={disabled} value={key}
-            onChange={event => { setKey(event.target.value); setPreview(null); }} />
-          <span id={`${setupKeyId}-help`} className={ui.help}>{t(`${prefix}.setupHelp`)}</span>
-        </div>
-      )}
       <label className={ui.field}>
         <span className={ui.label}>{t(`${prefix}.file`)}</span>
         <input className={ui.input} type="file" accept=".zip,application/zip" disabled={disabled}
           onChange={event => { setFile(event.target.files?.[0] ?? null); setPreview(null); setError(''); }} />
       </label>
       <div className={ui.actionsEnd}>
-        <button type="button" className={ui.btnGhost} disabled={archiveBusy || !file || (setup && !key)} onClick={() => { if (file) void inspect(file); }}>
+        <button type="button" className={ui.btnGhost} disabled={archiveBusy || !file} onClick={() => { if (file) void inspect(file); }}>
           {t(`${prefix}.preview`)}
         </button>
       </div>

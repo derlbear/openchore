@@ -24,6 +24,15 @@ beforeAll(async () => {
 });
 
 describe('choreView', () => {
+  it('lets children mark a chore for an allowed past day and labels the stored backdate', () => {
+    const policy = { ...ctx, earliestDate: '2026-09-23' };
+    const yesterday = chore({ date: '2026-09-23', available: false });
+    expect(choreView(yesterday, policy)).toMatchObject({ canToggle: true, checkLabel: 'Mark done for this day' });
+    expect(choreView(chore({ date: '2026-09-22' }), policy).canToggle).toBe(false);
+    expect(choreView(chore({ date: '2026-09-25' }), policy).canToggle).toBe(false);
+    expect(choreView({ ...yesterday, completed: true, completion_status: 'approved', backdated: true }, policy).meta)
+      .toBe('Marked done later');
+  });
   it('shows flexible quota and the shared confirmation without holding daily gates open', () => {
     const task = { plan_id: 1, start: TODAY, end: '2026-09-27', target: 2, done: 1, next_slot: 2,
       day_points: 5, held_day_points: 0, flexible: true, joint: true, waiting: 'waiting' as const,

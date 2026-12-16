@@ -40,13 +40,14 @@ func TestFamilyMigrationPreservesSchema32(t *testing.T) {
 	}
 	var name, title, completionDay, reward string
 	var points, spent int
-	if err := db.QueryRow(`SELECT u.name, c.title, cc.completion_date, p.amount, r.name, rr.points_spent
+	var backdated bool
+	if err := db.QueryRow(`SELECT u.name, c.title, cc.completion_date, p.amount, r.name, rr.points_spent, cc.family_backdated
 		FROM users u JOIN chores c ON c.created_by=u.id JOIN chore_schedules cs ON cs.chore_id=c.id AND cs.assigned_to=u.id
 		JOIN chore_completions cc ON cc.chore_schedule_id=cs.id AND cc.completed_by=u.id
 		JOIN point_transactions p ON p.user_id=u.id JOIN rewards r ON r.created_by=u.id
 		JOIN reward_redemptions rr ON rr.reward_id=r.id AND rr.user_id=u.id WHERE u.id=9`).
-		Scan(&name, &title, &completionDay, &points, &reward, &spent); err != nil ||
-		name != "Household" || title != "Dishes" || !strings.HasPrefix(completionDay, "2025-01-06") || points != 28 || reward != "Read" || spent != 5 {
+		Scan(&name, &title, &completionDay, &points, &reward, &spent, &backdated); err != nil ||
+		name != "Household" || title != "Dishes" || !strings.HasPrefix(completionDay, "2025-01-06") || points != 28 || reward != "Read" || spent != 5 || backdated {
 		t.Fatalf("existing data changed: %q %q %q %d %q %d (%v)", name, title, completionDay, points, reward, spent, err)
 	}
 	var invalid bool
@@ -99,7 +100,7 @@ func TestFamilyMigrationSurvivesFutureUpstreamVersion(t *testing.T) {
 		f.max_per_day, r.upstream_test_label, (SELECT value FROM app_settings WHERE key='family_streak_activation_day')
 		FROM family_reward_limits f JOIN rewards r ON r.id=f.reward_id WHERE r.id=9`).
 		Scan(&upstreamVersion, &familyVersion, &maxPerDay, &label, &activation); err != nil ||
-		upstreamVersion != 33 || familyVersion != 4 || maxPerDay != 1 || label != "retained" || activation != "2025-01-02" {
+		upstreamVersion != 33 || familyVersion != 5 || maxPerDay != 1 || label != "retained" || activation != "2025-01-02" {
 		t.Fatalf("migration state after upstream update: upstream=%d family=%d limit=%d label=%q activation=%q (%v)",
 			upstreamVersion, familyVersion, maxPerDay, label, activation, err)
 	}

@@ -6,6 +6,7 @@ import ui from './ui.module.css';
 
 const timeouts = [0, 15, 20, 30, 60, 120, 300];
 const modes = ['auto', 'light', 'dark', 'system', 'time'] as const;
+const backdateDays = [0, 1, 2, 3, 7];
 
 export function FamilyPreferencesSection() {
   const { t } = useTranslation();
@@ -42,6 +43,12 @@ export function FamilyPreferencesSection() {
           <span className={ui.label}>{t('familyTablet.color')}</span>
           <select className={ui.input} value={draft.color_mode} onChange={event => setDraft({ ...draft, color_mode: event.target.value as FamilyPreferences['color_mode'] })}>
             {modes.map(mode => <option key={mode} value={mode}>{t(`familyTablet.mode.${mode}`)}</option>)}
+          </select>
+        </label>
+        <label className={ui.field}>
+          <span className={ui.label}>{t('familyTablet.backdate')}</span>
+          <select className={ui.input} value={draft.backdate_days} onChange={event => setDraft({ ...draft, backdate_days: Number(event.target.value) })}>
+            {backdateDays.map(days => <option key={days} value={days}>{t('familyTablet.backdateDays', { count: days })}</option>)}
           </select>
         </label>
       </div>

@@ -88,6 +88,8 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
   const [refreshing, setRefreshing] = useState(false);
 
   const today = localDateStr(new Date());
+  const [selectedDate, setSelectedDate] = useState('');
+  const date = selectedDate || today;
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -120,7 +122,7 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
         children.map(async (kid): Promise<KidStatus> => {
           try {
             const [chores, streakData] = await Promise.all([
-              api.users.getChores(kid.id, 'daily', today),
+              api.users.getChores(kid.id, 'daily', date),
               api.streaks.getForUser(kid.id).catch<UserStreakData>(() => ({
                 current_streak: 0,
                 longest_streak: 0,
@@ -157,7 +159,7 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
       setLoading(false);
       setRefreshing(false);
     }
-  }, [today, t, onPendingChange]);
+  }, [date, t, onPendingChange]);
 
   const handleExcuse = async (e: React.MouseEvent, chore: ScheduledChore) => {
     e.stopPropagation();
@@ -226,7 +228,7 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
 
   if (loading) return <p className={ui.emptyInline}>{t('admin.kidsStatusTab.loading')}</p>;
 
-  const dateLabel = new Date().toLocaleDateString(i18n.language, { weekday: 'long', month: 'long', day: 'numeric' });
+  const dateLabel = new Date(`${date}T12:00:00`).toLocaleDateString(i18n.language, { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
     <div className={ui.page}>
@@ -245,6 +247,15 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
           <RefreshCw aria-hidden className={refreshing ? ui.spin : undefined} /> {t('admin.kidsStatusTab.refreshLabel')}
         </button>
       </div>
+
+      <label className={ui.field}>
+        <span className={ui.label}>{t('admin.kidsStatusTab.taskDate')}</span>
+        <input type="date" className={ui.input} value={date} max={today}
+          onChange={event => {
+            const value = event.target.value;
+            if (value <= today) setSelectedDate(value);
+          }} />
+      </label>
 
       {error && <p className={ui.msgError} role="alert">{error}</p>}
 
@@ -437,6 +448,7 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
                                           : isOverdue
                                             ? t('admin.kidsStatusTab.statusOverdue')
                                             : t('admin.kidsStatusTab.statusIdle', { points: c.points_value })}
+                                    {c.backdated && <> · {t('kid.chore.backdated')}</>}
                                   </span>
                                 </span>
                                 {!c.completed && (

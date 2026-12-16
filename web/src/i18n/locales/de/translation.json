@@ -74,8 +74,6 @@
     },
     "restore": "Vorhandenes Backup wiederherstellen",
     "file": "ZIP-Backup auswählen",
-    "setupKey": "Wiederherstellungsschlüssel",
-    "setupHelp": "Verwende den Schlüssel aus OPENCHORE_RESTORE_TOKEN auf diesem neuen Server.",
     "preview": "Backup prüfen",
     "created": "Erstellt am {{date}} · OpenChore {{version}}",
     "counts": "{{users}} Profile · {{chores}} Aufgaben · {{completions}} Erledigungen",
@@ -109,7 +107,6 @@
       "not_empty": "Die Einrichtung kann nur auf einer leeren Installation aus einem Backup wiederhergestellt werden.",
       "missing": "Die Sicherung wurde nicht gefunden.",
       "schedule": "Prüfe Uhrzeit und Aufbewahrungsdauer.",
-      "setup_key": "Der Wiederherstellungsschlüssel fehlt oder ist ungültig.",
       "failed": "Die Wiederherstellung ist fehlgeschlagen. Der vorherige Stand ist verfügbar.",
       "waiting": "Der Server meldet noch kein Ergebnis. Warte auf den Neustart und öffne OpenChore danach erneut."
     }
@@ -495,6 +492,7 @@
       "toy": "Spielzeug"
     },
     "kidsStatusTab": {
+      "taskDate": "Aufgabendatum",
       "allDone": "Alles erledigt",
       "awaitingApproval_one": "{{count}} wartet auf Freigabe",
       "awaitingApproval_other": "{{count}} warten auf Freigabe",
@@ -1315,6 +1313,10 @@
   "familyTablet": {
     "title": "Familientablet",
     "idle": "Kinder bei Inaktivität abmelden",
+    "backdate": "Nachtragszeitraum für Kinder",
+    "backdateDays_zero": "Deaktiviert",
+    "backdateDays_one": "{{count}} Tag",
+    "backdateDays_other": "{{count}} Tage",
     "color": "Globaler Hell- und Dunkelmodus",
     "saved": "Tablet-Einstellungen gespeichert.",
     "saveFailed": "Tablet-Einstellungen konnten nicht gespeichert werden.",
@@ -1340,6 +1342,8 @@
       "later": "Später heute",
       "left": "Noch {{time}}",
       "notDone": "Nicht erledigt",
+      "backdated": "Nachgetragen",
+      "markBackdated": "Für diesen Tag als erledigt markieren",
       "opensAt": "Ab {{time}}",
       "opensAtLabel": "Ab {{time}}",
       "opensIn": "In {{time}}",
@@ -1538,6 +1542,8 @@
       "dayEmpty": "{{day}}: nichts zu tun",
       "dayLabel": "{{day}}: {{done}} von {{total}} erledigt",
       "days": "Tage dieser Woche",
+      "previous": "Vorherige Woche",
+      "next": "Nächste Woche",
       "emptyText": "An dem Tag steht nichts auf der Liste.",
       "emptyTitle": "Ein freier Tag",
       "nextMilestone_one": "Noch {{count}} Tag bis {{label}} (+{{points}} Pkt.)",
