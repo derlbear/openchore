@@ -598,7 +598,9 @@ func TestMCPCoversAPI(t *testing.T) {
 	notTools := map[string]string{
 		"GET /backup/download":              "confidential archive requires an administrator session",
 		"GET /backup/saved":                 "backup administration requires an administrator session",
+		"POST /backup/saved":                "backup creation requires an administrator session",
 		"GET /backup/saved/{}":              "confidential archive requires an administrator session",
+		"POST /backup/saved/{}/preview":     "restore preview requires an administrator session",
 		"DELETE /backup/saved/{}":           "backup deletion requires an administrator session",
 		"GET /backup/schedule":              "backup administration requires an administrator session",
 		"PUT /backup/schedule":              "backup administration requires an administrator session",

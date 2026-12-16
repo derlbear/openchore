@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { backups, BackupError, type BackupPreview, type BackupSchedule, type SavedBackup } from '../../backupApi';
 import ui from './ui.module.css';
@@ -9,15 +9,27 @@ function errorCode(e: unknown) {
   return e instanceof BackupError ? e.code : 'error';
 }
 
-export function RestoreBackup({ setup = false }: { setup?: boolean }) {
+interface SavedArchives {
+  entries: SavedBackup[];
+  busy: boolean;
+  remove: (name: string) => void;
+}
+
+export function RestoreBackup({ setup = false, archives }: { setup?: boolean; archives?: SavedArchives }) {
   const { t, i18n } = useTranslation();
   const [file, setFile] = useState<File | null>(null);
   const [key, setKey] = useState('');
   const [preview, setPreview] = useState<BackupPreview | null>(null);
+  const [previewName, setPreviewName] = useState('');
   const [working, setWorking] = useState(false);
   const [running, setRunning] = useState('');
   const [error, setError] = useState('');
   const setupKeyId = useId();
+  const previewHeading = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (preview && previewName) previewHeading.current?.focus();
+  }, [preview, previewName]);
 
   useEffect(() => {
     if (!running) return;
@@ -51,13 +63,17 @@ export function RestoreBackup({ setup = false }: { setup?: boolean }) {
     return () => { active = false; clearTimeout(timer); };
   }, [running]);
 
-  const inspect = async () => {
-    if (!file) return;
+  const inspect = async (source: SavedBackup | File) => {
     setWorking(true);
     setError('');
     setPreview(null);
     try {
-      setPreview(await backups.preview(file, setup, key));
+      const archive = 'kind' in source;
+      const result = archive
+        ? await backups.previewSaved(source.name)
+        : await backups.preview(source, setup, key);
+      setPreview(result);
+      setPreviewName(archive ? source.name : '');
     } catch (e) {
       setError(errorCode(e));
     } finally {
@@ -80,9 +96,47 @@ export function RestoreBackup({ setup = false }: { setup?: boolean }) {
     }
   };
   const disabled = working || !!running;
+  const archiveBusy = disabled || archives?.busy;
   return (
     <div className={ui.section}>
       <h4 className={ui.sectionTitle}>{t(`${prefix}.restore`)}</h4>
+      {archives && (
+        <section>
+          <h5 className={ui.sectionTitle}>{t(`${prefix}.stored`)}</h5>
+          {archives.entries.length === 0 ? <p className={ui.help}>{t(`${prefix}.empty`)}</p> : (
+            <ul>
+              {archives.entries.map(entry => (
+                <li key={entry.name}>
+                  <strong>{entry.name}</strong>
+                  <div className={ui.help}>
+                    {t(`${prefix}.kinds.${entry.kind}`)} · <time dateTime={entry.created_at}>
+                      {new Date(entry.created_at).toLocaleString(i18n.language)}
+                    </time> · {t(`${prefix}.size`, {
+                      size: (entry.bytes / (entry.bytes < 1024 * 1024 ? 1024 : 1024 * 1024))
+                        .toLocaleString(i18n.language, { maximumFractionDigits: 2 }),
+                      unit: entry.bytes < 1024 * 1024 ? 'KiB' : 'MiB',
+                    })}
+                  </div>
+                  <div className={ui.actionsEnd}>
+                    <a className={ui.btnGhost} href={backups.downloadURL(entry.name)} download
+                      aria-label={t(`${prefix}.downloadNamed`, { name: entry.name })}>
+                      {t(`${prefix}.downloadSaved`)}
+                    </a>
+                    <button type="button" className={ui.btnGhost} disabled={archiveBusy} onClick={() => inspect(entry)}
+                      aria-label={t(`${prefix}.restoreNamed`, { name: entry.name })}>
+                      {t(`${prefix}.restoreSaved`)}
+                    </button>
+                    <button type="button" className={ui.btnGhost} disabled={archiveBusy} onClick={() => archives.remove(entry.name)}
+                      aria-label={t(`${prefix}.deleteNamed`, { name: entry.name })}>
+                      {t(`${prefix}.delete`)}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
       {setup && (
         <div className={ui.field}>
           <label className={ui.label} htmlFor={setupKeyId}>{t(`${prefix}.setupKey`)}</label>
@@ -97,12 +151,13 @@ export function RestoreBackup({ setup = false }: { setup?: boolean }) {
           onChange={event => { setFile(event.target.files?.[0] ?? null); setPreview(null); setError(''); }} />
       </label>
       <div className={ui.actionsEnd}>
-        <button type="button" className={ui.btnGhost} disabled={disabled || !file || (setup && !key)} onClick={inspect}>
+        <button type="button" className={ui.btnGhost} disabled={archiveBusy || !file || (setup && !key)} onClick={() => { if (file) void inspect(file); }}>
           {t(`${prefix}.preview`)}
         </button>
       </div>
       {preview && (
         <div className={ui.section}>
+          {previewName && <p ref={previewHeading} tabIndex={-1}><strong>{previewName}</strong></p>}
           <p>{t(`${prefix}.created`, { date: new Date(preview.created_at).toLocaleString(i18n.language), version: preview.application })}</p>
           <p>{t(`${prefix}.counts`, { users: preview.users, chores: preview.chores, completions: preview.completions })}</p>
           <p className={ui.help}>{t(`${prefix}.schema`, preview.migrations)}</p>
@@ -120,7 +175,7 @@ export function RestoreBackup({ setup = false }: { setup?: boolean }) {
 }
 
 export function BackupSection() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [saved, setSaved] = useState<SavedBackup[]>([]);
   const [schedule, setSchedule] = useState<BackupSchedule | null>(null);
   const [error, setError] = useState('');
@@ -133,6 +188,21 @@ export function BackupSection() {
     }).catch(e => { if (active) setError(errorCode(e)); });
     return () => { active = false; };
   }, []);
+
+  const saveNow = async () => {
+    setError('');
+    setNotice('');
+    setBusy(true);
+    try {
+      await backups.save();
+      setNotice(t(`${prefix}.manualSaved`));
+      setSaved(await backups.list());
+    } catch (e) {
+      setError(errorCode(e));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -169,9 +239,10 @@ export function BackupSection() {
       <h3 className={ui.sectionTitle}>{t(`${prefix}.title`)}</h3>
       <p className={ui.sectionDesc}>{t(`${prefix}.confidential`)}</p>
       <div className={ui.actionsEnd}>
-        <a className={ui.btnPrimary} href="/api/backup/download" download>{t(`${prefix}.download`)}</a>
+        <button type="button" className={ui.btnPrimary} onClick={saveNow} disabled={busy}>{t(`${prefix}.saveNow`)}</button>
       </div>
-      <RestoreBackup />
+      {busy && <p role="status">{t(`${prefix}.working`)}</p>}
+      <RestoreBackup archives={{ entries: saved, busy, remove }} />
       <h4 className={ui.sectionTitle}>{t(`${prefix}.automatic`)}</h4>
       {schedule && (
         <form className={ui.section} onSubmit={save}>
@@ -195,19 +266,6 @@ export function BackupSection() {
           </>}
           <div className={ui.actionsEnd}><button type="submit" className={ui.btnPrimary} disabled={busy}>{t(`${prefix}.save`)}</button></div>
         </form>
-      )}
-      <h4 className={ui.sectionTitle}>{t(`${prefix}.stored`)}</h4>
-      {saved.length === 0 ? <p className={ui.help}>{t(`${prefix}.empty`)}</p> : (
-        <ul>
-          {saved.map(entry => (
-            <li key={entry.name}>
-              <a href={`/api/backup/saved/${encodeURIComponent(entry.name)}`} download>{entry.name}</a>
-              {' · '}{new Date(entry.created_at).toLocaleString(i18n.language)}
-              {' · '}{(entry.bytes / (1024 * 1024)).toLocaleString(i18n.language, { maximumFractionDigits: 1 })} MiB
-              <button type="button" className={ui.btnGhost} disabled={busy} onClick={() => remove(entry.name)}>{t(`${prefix}.delete`)}</button>
-            </li>
-          ))}
-        </ul>
       )}
       {error && <p role="alert">{t(`${prefix}.errors.${error}`, { defaultValue: t(`${prefix}.errors.error`) })}</p>}
       {notice && <p role="status">{notice}</p>}

@@ -14,7 +14,7 @@ export type BackupSchedule = {
   keep_days: number;
 };
 
-export type SavedBackup = { name: string; created_at: string; bytes: number };
+export type SavedBackup = { name: string; created_at: string; bytes: number; kind: 'automatic' | 'manual' | 'before-restore' };
 
 export class BackupError extends Error {
   readonly code: string;
@@ -34,6 +34,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 const setupPath = (setup: boolean) => setup ? '/setup/restore' : '/backup';
+const savedPath = (name: string) => `/backup/saved/${encodeURIComponent(name)}`;
 const json = (body: unknown, key?: string): RequestInit => ({
   method: 'POST',
   body: JSON.stringify(body),
@@ -48,7 +49,10 @@ export const backups = {
   confirm: (id: string, setup: boolean, key: string) => request(`${setupPath(setup)}/confirm`, json({ id, confirm: true }, setup ? key : undefined)),
   status: (id: string) => request<{ state: 'pending' | 'done' | 'failed' }>('/backup/status', { headers: { 'X-OpenChore-Restore-ID': id } }),
   list: () => request<SavedBackup[]>('/backup/saved'),
-  delete: (name: string) => request(`/backup/saved/${encodeURIComponent(name)}`, { method: 'DELETE' }),
+  save: () => request<void>('/backup/saved', { method: 'POST' }),
+  downloadURL: (name: string) => `/api${savedPath(name)}`,
+  previewSaved: (name: string) => request<BackupPreview>(`${savedPath(name)}/preview`, { method: 'POST' }),
+  delete: (name: string) => request<void>(savedPath(name), { method: 'DELETE' }),
   schedule: () => request<BackupSchedule>('/backup/schedule'),
   saveSchedule: (schedule: BackupSchedule) => request<BackupSchedule>('/backup/schedule', { ...json(schedule), method: 'PUT' }),
 };

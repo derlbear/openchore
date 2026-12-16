@@ -59,7 +59,19 @@
   "backup": {
     "title": "Datensicherung & Wiederherstellung",
     "confidential": "Backups enthalten vertrauliche Familiendaten, Fotos und PIN-Hashes. Bewahre die ZIP-Dateien geschützt auf.",
-    "download": "Vollständiges Backup herunterladen",
+    "saveNow": "Jetzt sichern",
+    "manualSaved": "Die manuelle Sicherung wurde gespeichert.",
+    "downloadSaved": "Herunterladen",
+    "downloadNamed": "{{name}} herunterladen",
+    "restoreSaved": "Wiederherstellen",
+    "restoreNamed": "{{name}} wiederherstellen",
+    "deleteNamed": "{{name}} löschen",
+    "size": "{{size}} {{unit}}",
+    "kinds": {
+      "automatic": "Automatisch",
+      "manual": "Manuell",
+      "before-restore": "Automatisch vor Wiederherstellung"
+    },
     "restore": "Vorhandenes Backup wiederherstellen",
     "file": "ZIP-Backup auswählen",
     "setupKey": "Wiederherstellungsschlüssel",

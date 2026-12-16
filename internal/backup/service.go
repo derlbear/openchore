@@ -16,6 +16,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode"
 )
 
 var (
@@ -23,9 +24,15 @@ var (
 	ErrPreview  = errors.New("restore preview unavailable")
 	ErrNotEmpty = errors.New("installation is not empty")
 	ErrMissing  = errors.New("backup does not exist")
-	backupName  = regexp.MustCompile(`^(automatic|before-restore)-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{48}\.zip$`)
+	backupName  = regexp.MustCompile(`^(automatic|manual|before-restore)-[0-9]{8}T[0-9]{6}Z-[0-9a-f]{48}\.zip$`)
 	idPattern   = regexp.MustCompile(`^[0-9a-f]{48}$`)
 )
+
+func validSavedName(name string) bool {
+	return len(name) <= 255 && filepath.IsLocal(name) && !strings.ContainsAny(name, `/\:`) &&
+		!strings.HasPrefix(name, ".") && strings.EqualFold(filepath.Ext(name), ".zip") &&
+		strings.IndexFunc(name, unicode.IsControl) == -1
+}
 
 type Service struct {
 	Codec   Codec
@@ -115,6 +122,37 @@ func (s *Service) Status(id string) (Result, error) {
 }
 
 func (s *Service) Preview(ctx context.Context, input io.Reader, owner string) (Preview, error) {
+	return s.preparePreview(owner, func(dir string) (Preview, error) {
+		archive := filepath.Join(dir, "upload.zip")
+		f, err := os.OpenFile(archive, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
+		if err != nil {
+			return Preview{}, err
+		}
+		n, err := io.Copy(f, io.LimitReader(input, MaxZIP+1))
+		var p Preview
+		if err == nil {
+			if n > MaxZIP {
+				err = ErrLimit
+			} else {
+				p, err = s.Codec.extractArchive(ctx, f, dir)
+			}
+		}
+		return p, errors.Join(err, f.Close(), os.Remove(archive))
+	})
+}
+
+func (s *Service) PreviewSaved(ctx context.Context, name, owner string) (Preview, error) {
+	return s.preparePreview(owner, func(dir string) (Preview, error) {
+		f, err := s.openRegular(name)
+		if err != nil {
+			return Preview{}, err
+		}
+		defer f.Close()
+		return s.Codec.extractArchive(ctx, f, dir)
+	})
+}
+
+func (s *Service) preparePreview(owner string, prepare func(string) (Preview, error)) (Preview, error) {
 	if !s.mu.TryLock() {
 		return Preview{}, ErrBusy
 	}
@@ -135,23 +173,8 @@ func (s *Service) Preview(ctx context.Context, input io.Reader, owner string) (P
 			_ = os.RemoveAll(dir)
 		}
 	}()
-	archive := filepath.Join(dir, "upload.zip")
-	f, err := os.OpenFile(archive, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	p, err := prepare(dir)
 	if err != nil {
-		return Preview{}, err
-	}
-	n, err := io.Copy(f, io.LimitReader(input, MaxZIP+1))
-	if err := errors.Join(err, f.Close()); err != nil {
-		return Preview{}, err
-	}
-	if n > MaxZIP {
-		return Preview{}, ErrLimit
-	}
-	p, err := s.Codec.Extract(ctx, archive, dir)
-	if err != nil {
-		return Preview{}, err
-	}
-	if err := os.Remove(archive); err != nil {
 		return Preview{}, err
 	}
 	if p.Users == 0 {
@@ -212,6 +235,7 @@ type Saved struct {
 	Name      string    `json:"name"`
 	Bytes     int64     `json:"bytes"`
 	CreatedAt time.Time `json:"created_at"`
+	Kind      string    `json:"kind"`
 }
 
 func (s *Service) List() ([]Saved, error) {
@@ -224,29 +248,85 @@ func (s *Service) List() ([]Saved, error) {
 		return nil, err
 	}
 	for _, entry := range entries {
-		if !entry.Type().IsRegular() || !backupName.MatchString(entry.Name()) {
+		if !entry.Type().IsRegular() || !validSavedName(entry.Name()) {
 			continue
 		}
-		info, err := entry.Info()
+		file, err := s.openRegular(entry.Name())
+		if err != nil {
+			if errors.Is(err, ErrMissing) {
+				continue
+			}
+			return nil, err
+		}
+		info, err := file.Stat()
+		manifest, _, archiveErr := readArchive(file)
+		file.Close()
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, Saved{entry.Name(), info.Size(), info.ModTime()})
+		if errors.Is(archiveErr, ErrArchive) || errors.Is(archiveErr, ErrLimit) {
+			continue
+		}
+		if archiveErr != nil {
+			return nil, archiveErr
+		}
+		kind := "manual"
+		if match := backupName.FindStringSubmatch(entry.Name()); match != nil {
+			kind = match[1]
+		}
+		out = append(out, Saved{Name: entry.Name(), Bytes: info.Size(), CreatedAt: manifest.CreatedAt, Kind: kind})
 	}
 	slices.SortFunc(out, func(a, b Saved) int { return b.CreatedAt.Compare(a.CreatedAt) })
 	return out, nil
 }
 
 func (s *Service) Open(name string) (*os.File, error) {
-	if !backupName.MatchString(name) {
+	file, err := s.openRegular(name)
+	if err != nil {
+		return nil, err
+	}
+	if _, _, err := readArchive(file); err != nil {
+		file.Close()
+		return nil, err
+	}
+	return file, nil
+}
+
+func (s *Service) openRegular(name string) (*os.File, error) {
+	if !validSavedName(name) {
 		return nil, ErrMissing
 	}
-	path := filepath.Join(s.Root, name)
-	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() {
+	root, err := os.OpenRoot(s.Root)
+	if errors.Is(err, os.ErrNotExist) {
 		return nil, ErrMissing
 	}
-	return os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer root.Close()
+	info, err := root.Lstat(name)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, ErrMissing
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, ErrMissing
+	}
+	file, err := root.Open(name)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, ErrMissing
+	}
+	if err != nil {
+		return nil, err
+	}
+	opened, err := file.Stat()
+	if err != nil || !os.SameFile(info, opened) {
+		file.Close()
+		return nil, ErrMissing
+	}
+	return file, nil
 }
 
 func (s *Service) Delete(name string) error {
@@ -260,6 +340,17 @@ func (s *Service) Delete(name string) error {
 	}
 	f.Close()
 	return os.Remove(filepath.Join(s.Root, name))
+}
+
+func (s *Service) SaveManual(ctx context.Context) error {
+	if !s.mu.TryLock() {
+		return ErrBusy
+	}
+	defer s.mu.Unlock()
+	if s.Pending() {
+		return ErrBusy
+	}
+	return s.save(ctx, s.DB, "manual")
 }
 
 func (s *Service) Download(ctx context.Context) (string, func(), error) {
@@ -364,7 +455,7 @@ func (s *Service) tick(ctx context.Context, now time.Time) {
 	_ = readJSON(filepath.Join(s.Root, ".automatic.json"), &lastSuccess)
 	seen := !lastSuccess.Before(start)
 	for _, f := range existing {
-		if strings.HasPrefix(f.Name, "automatic-") && !f.CreatedAt.Before(start) {
+		if f.Kind == "automatic" && !f.CreatedAt.Before(start) {
 			seen = true
 		}
 	}
@@ -375,7 +466,7 @@ func (s *Service) tick(ctx context.Context, now time.Time) {
 		_ = writeJSON(s.Root, ".automatic.json", now)
 	}
 	for _, f := range existing {
-		if strings.HasPrefix(f.Name, "automatic-") && f.CreatedAt.Before(now.AddDate(0, 0, -conf.KeepDays)) {
+		if f.Kind == "automatic" && f.CreatedAt.Before(now.AddDate(0, 0, -conf.KeepDays)) {
 			_ = os.Remove(filepath.Join(s.Root, f.Name))
 		}
 	}

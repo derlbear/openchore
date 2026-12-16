@@ -237,70 +237,80 @@ func (w *sizeWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-func (c Codec) Extract(ctx context.Context, archive, dir string) (Preview, error) {
-	info, err := os.Stat(archive)
+func readArchive(archive *os.File) (Manifest, map[string]*zip.File, error) {
+	info, err := archive.Stat()
 	if err != nil {
-		return Preview{}, err
+		return Manifest{}, nil, err
 	}
 	if info.Size() > MaxZIP {
-		return Preview{}, ErrLimit
+		return Manifest{}, nil, ErrLimit
 	}
-	z, err := zip.OpenReader(archive)
+	z, err := zip.NewReader(archive, info.Size())
 	if err != nil {
-		return Preview{}, ErrArchive
+		return Manifest{}, nil, ErrArchive
 	}
-	defer z.Close()
 	if len(z.File) > maxFiles+1 {
-		return Preview{}, ErrLimit
+		return Manifest{}, nil, ErrLimit
 	}
 	entries := make(map[string]*zip.File)
 	var metadata *zip.File
 	for _, f := range z.File {
 		if !f.Mode().IsRegular() || (f.Method != zip.Store && f.Method != zip.Deflate) {
-			return Preview{}, ErrArchive
+			return Manifest{}, nil, ErrArchive
 		}
 		if f.Name == "manifest.json" {
 			if metadata != nil {
-				return Preview{}, ErrArchive
+				return Manifest{}, nil, ErrArchive
 			}
 			metadata = f
 			continue
 		}
 		if (f.Name != dbEntry && !mediaName.MatchString(f.Name)) || entries[f.Name] != nil {
-			return Preview{}, ErrArchive
+			return Manifest{}, nil, ErrArchive
 		}
 		entries[f.Name] = f
 	}
 	if metadata == nil || entries[dbEntry] == nil || metadata.UncompressedSize64 > 4<<20 {
-		return Preview{}, ErrArchive
+		return Manifest{}, nil, ErrArchive
 	}
 	r, err := metadata.Open()
 	if err != nil {
-		return Preview{}, ErrArchive
+		return Manifest{}, nil, ErrArchive
 	}
 	raw, err := io.ReadAll(io.LimitReader(r, 4<<20+1))
 	r.Close()
 	var m Manifest
 	if err != nil || len(raw) > 4<<20 || json.Unmarshal(raw, &m) != nil || m.CreatedAt.IsZero() ||
 		!versionName.MatchString(m.Application) || len(m.Files) != len(entries) {
-		return Preview{}, ErrArchive
+		return Manifest{}, nil, ErrArchive
+	}
+	seen := make(map[string]bool, len(m.Files))
+	var total int64
+	for _, expected := range m.Files {
+		f := entries[expected.Path]
+		if f == nil || seen[expected.Path] || expected.Bytes < 1 || uint64(expected.Bytes) != f.UncompressedSize64 {
+			return Manifest{}, nil, ErrArchive
+		}
+		if expected.Bytes > maxEntry(f.Name) || expected.Bytes > maxExpanded-total {
+			return Manifest{}, nil, ErrLimit
+		}
+		seen[expected.Path] = true
+		total += expected.Bytes
+	}
+	return m, entries, nil
+}
+
+func (c Codec) extractArchive(ctx context.Context, archive *os.File, dir string) (Preview, error) {
+	m, entries, err := readArchive(archive)
+	if err != nil {
+		return Preview{}, err
 	}
 	if m.Format != Format || !c.Versions.Supports(m.Migrations) {
 		return Preview{}, ErrVersion
 	}
 	p := Preview{Manifest: m}
-	var total int64
 	for _, expected := range m.Files {
-		f := entries[expected.Path]
-		if f == nil || expected.Bytes < 1 || uint64(expected.Bytes) != f.UncompressedSize64 {
-			return Preview{}, ErrArchive
-		}
-		if expected.Bytes > maxEntry(f.Name) || expected.Bytes > maxExpanded-total {
-			return Preview{}, ErrLimit
-		}
-		delete(entries, f.Name)
-		total += expected.Bytes
-		if err := extract(ctx, f, dir, expected); err != nil {
+		if err := extract(ctx, entries[expected.Path], dir, expected); err != nil {
 			return Preview{}, err
 		}
 	}

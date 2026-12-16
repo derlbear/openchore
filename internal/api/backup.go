@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	"mime"
 	"net/http"
 	"os"
 	"time"
@@ -20,7 +21,9 @@ type backupHandler struct {
 func (h backupHandler) routes(r chi.Router) {
 	r.With(h.admin).Get("/backup/download", h.download)
 	r.With(h.admin).Get("/backup/saved", h.list)
+	r.With(h.admin).Post("/backup/saved", h.saveManual)
 	r.With(h.admin).Get("/backup/saved/{name}", h.saved)
+	r.With(h.admin).Post("/backup/saved/{name}/preview", h.previewSaved)
 	r.With(h.admin).Delete("/backup/saved/{name}", h.remove)
 	r.With(h.admin).Get("/backup/schedule", h.schedule)
 	r.With(h.admin).Put("/backup/schedule", h.setSchedule)
@@ -157,6 +160,23 @@ func (h backupHandler) list(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, list)
 }
 
+func (h backupHandler) saveManual(w http.ResponseWriter, r *http.Request) {
+	if err := h.service.SaveManual(r.Context()); err != nil {
+		backupError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h backupHandler) previewSaved(w http.ResponseWriter, r *http.Request) {
+	p, err := h.service.PreviewSaved(r.Context(), chi.URLParam(r, "name"), backupOwner(r, false))
+	if err != nil {
+		backupError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, p)
+}
+
 func (h backupHandler) saved(w http.ResponseWriter, r *http.Request) {
 	name := chi.URLParam(r, "name")
 	f, err := h.service.Open(name)
@@ -175,7 +195,7 @@ func serveBackup(w http.ResponseWriter, r *http.Request, f *os.File, name string
 		return
 	}
 	w.Header().Set("Content-Type", "application/zip")
-	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
+	w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	http.ServeContent(w, r, name, info.ModTime(), f)
 }

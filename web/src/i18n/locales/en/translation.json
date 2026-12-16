@@ -59,7 +59,19 @@
   "backup": {
     "title": "Backup & restore",
     "confidential": "Backups contain private family data, photos, and PIN hashes. Keep ZIP files in a secure place.",
-    "download": "Download full backup",
+    "saveNow": "Back up now",
+    "manualSaved": "The manual backup has been saved.",
+    "downloadSaved": "Download",
+    "downloadNamed": "Download {{name}}",
+    "restoreSaved": "Restore",
+    "restoreNamed": "Restore {{name}}",
+    "deleteNamed": "Delete {{name}}",
+    "size": "{{size}} {{unit}}",
+    "kinds": {
+      "automatic": "Automatic",
+      "manual": "Manual",
+      "before-restore": "Automatic before restore"
+    },
     "restore": "Restore an existing backup",
     "file": "Choose a backup ZIP",
     "setupKey": "Restore key",
