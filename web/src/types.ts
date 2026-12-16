@@ -482,6 +482,7 @@ export interface StreakRewardItem {
 }
 
 export interface ScheduledChore {
+  family_task?: FamilyTaskProgress;
   schedule_id: number;
   chore_id: number;
   title: string;
@@ -513,6 +514,60 @@ export interface ScheduledChore {
   completed_by_name?: string;
   completed_by_sibling?: boolean;
   tts_audio_url?: string;
+}
+
+export type FamilyAssignment = 'individual' | 'fcfs' | 'joint';
+export type FamilyTaskMember = { schedule_id?: number; user_id: number; points: number };
+export interface FamilyTaskPlan {
+  id: number;
+  mode: FamilyAssignment;
+  anchor?: string;
+  weeks: number;
+  first_day: number;
+  last_day: number;
+  target: number;
+  active_from?: string;
+  retired_on?: string;
+  members: FamilyTaskMember[];
+}
+export interface FamilyTaskProgress {
+  plan_id: number;
+  start: string;
+  end: string;
+  done: number;
+  target: number;
+  next_slot: number;
+  attempt_id?: number;
+  last_attempt_id?: number;
+  can_undo?: boolean;
+  can_cancel?: boolean;
+  day_points: number;
+  held_day_points: number;
+  confirmed?: number;
+  participants?: number;
+  can_confirm?: boolean;
+  waiting?: 'waiting' | 'approval';
+  joint: boolean;
+  flexible: boolean;
+}
+export interface FamilyTaskReview {
+  mode: FamilyAssignment;
+  id: number;
+  title: string;
+  date: string;
+  window_start: string;
+  status: 'waiting' | 'approval' | 'approved' | 'rejected' | 'withdrawn';
+  photo_url?: string;
+  members: (FamilyTaskMember & { name: string; state: 'waiting' | 'confirmed' | 'excluded'; schedule_id: number })[];
+}
+export interface FamilyTaskAction {
+  action: 'submit' | 'confirm' | 'approve' | 'reject' | 'undo' | 'include' | 'exclude' | 'excuse' | 'unexcuse';
+  date: string;
+  window_start: string;
+  attempt_id?: number;
+  slot?: number;
+  member_id?: number;
+  photo_url?: string;
 }
 
 // Shape of rows returned by GET /api/completions/pending. Exposed as a typed

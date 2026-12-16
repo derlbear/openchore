@@ -10,9 +10,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/liftedkilt/openchore/internal/api"
 	"github.com/liftedkilt/openchore/internal/backup"
+	"github.com/liftedkilt/openchore/internal/model"
 	"github.com/liftedkilt/openchore/internal/store"
 	"github.com/liftedkilt/openchore/migrations"
 )
@@ -52,6 +54,19 @@ func TestBackupRestorePreservesHousehold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	now := time.Now()
+	today := now.Format(model.DateFormat)
+	plan := model.FamilyTaskPlan{ChoreID: 8, Mode: model.TaskIndividual, Anchor: today, ActiveFrom: today, Target: 2,
+		Members: []model.FamilyTaskMember{{UserID: 6, Points: 2}}}
+	s := store.New(source.DB)
+	if err := s.CreateFamilyTaskPlan(ctx, &plan); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.ActOnFamilyTask(ctx, plan.Members[0].ScheduleID, 6, false, model.FamilyTaskAction{
+		Action: "submit", Date: today, WindowStart: today, Slot: 1,
+	}, now); err != nil {
+		t.Fatal(err)
+	}
 	for _, root := range []string{source.Codec.MediaRoot, target.Codec.MediaRoot} {
 		if err := os.MkdirAll(filepath.Join(root, "uploads"), 0750); err != nil {
 			t.Fatal(err)
@@ -86,7 +101,7 @@ func TestBackupRestorePreservesHousehold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Users != 2 || p.Chores != 1 || p.Completions != 1 {
+	if p.Users != 2 || p.Chores != 1 || p.Completions != 2 {
 		t.Fatalf("unexpected preview: %+v", p)
 	}
 	if err := target.Confirm(ctx, p.ID, "another session", true); !errors.Is(err, backup.ErrPreview) {
@@ -129,13 +144,14 @@ func TestBackupRestorePreservesHousehold(t *testing.T) {
 		t.Fatalf("missing PIN hash: %v", err)
 	}
 	for sql, want := range map[string]int{
-		"SELECT count(*) FROM chore_completions WHERE id=9":                1,
-		"SELECT sum(amount) FROM point_transactions WHERE user_id=6":       7,
-		"SELECT sum(amount) FROM family_pet_point_entries WHERE user_id=6": 7,
-		"SELECT count(*) FROM reward_redemptions":                          1,
-		"SELECT longest_streak FROM user_streaks WHERE user_id=6":          5,
-		"SELECT count(*) FROM pet_items WHERE pet_id=3":                    1,
-		"SELECT count(*) FROM app_settings WHERE key='ai_api_key'":         0,
+		"SELECT count(*) FROM chore_completions WHERE id=9":                 1,
+		"SELECT sum(amount) FROM point_transactions WHERE user_id=6":        9,
+		"SELECT sum(amount) FROM family_pet_point_entries WHERE user_id=6":  9,
+		"SELECT count(*) FROM family_task_attempts WHERE status='approved'": 1,
+		"SELECT count(*) FROM reward_redemptions":                           1,
+		"SELECT longest_streak FROM user_streaks WHERE user_id=6":           5,
+		"SELECT count(*) FROM pet_items WHERE pet_id=3":                     1,
+		"SELECT count(*) FROM app_settings WHERE key='ai_api_key'":          0,
 	} {
 		var got int
 		if err := db.QueryRow(sql).Scan(&got); err != nil || got != want {

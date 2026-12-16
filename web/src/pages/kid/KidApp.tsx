@@ -130,7 +130,7 @@ export const KidApp: React.FC = () => {
   }, [playComplete]);
 
   const onToggle = useCallback(async (c: ScheduledChore, view: ChoreView) => {
-    const result = await data.toggle(c, { retry: view.retry });
+    const result = await data.toggle(c, { retry: view.retry, undo: view.undo });
     if (result.needsPhoto) setPhotoChore(c);
     if (result.finished) celebrate(c);
   }, [data, celebrate]);

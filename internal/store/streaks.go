@@ -103,6 +103,9 @@ func streakOn(ctx context.Context, tx *sql.Tx, userID int64, date string) (model
 		}
 		required, resolved := 0, 0
 		for _, chore := range chores {
+			if chore.FamilyTask != nil && day != chore.FamilyTask.End {
+				continue
+			}
 			if model.CountsTowardDay(chore.Category) {
 				required++
 				if chore.CompletionStatus != nil && (*chore.CompletionStatus == model.StatusApproved || *chore.CompletionStatus == model.StatusExcused) {

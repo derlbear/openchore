@@ -2,6 +2,7 @@ import type { User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, Sche
 
 import type { FamilyPreferences } from './FamilyPreferences';
 import type { PetMode, PetPointsAccount } from './types';
+import type { FamilyTaskPlan, FamilyTaskReview, FamilyTaskAction } from './types';
 
 const API_BASE = '/api';
 
@@ -227,6 +228,14 @@ export const api = {
     delete: (id: number) => fetchWithAuth(`/me/chores/${id}`, { method: 'DELETE' }),
   },
   chores: {
+    familyPlans: (id: number) => fetchWithAuth<FamilyTaskPlan[]>(`/chores/${id}/family-plans`),
+    createFamilyPlan: (id: number, plan: Omit<FamilyTaskPlan, 'id'>) =>
+      fetchWithAuth<FamilyTaskPlan>(`/chores/${id}/family-plans`, { method: 'POST', body: JSON.stringify(plan) }),
+    retireFamilyPlan: (id: number, plan: number) =>
+      fetchWithAuth(`/chores/${id}/family-plans/${plan}`, { method: 'DELETE' }),
+    familyReviews: () => fetchWithAuth<FamilyTaskReview[]>('/family/task-reviews'),
+    familyAction: (schedule: number, action: FamilyTaskAction) =>
+      fetchWithAuth(`/family/tasks/${schedule}/action`, { method: 'POST', body: JSON.stringify(action) }),
     list: () => fetchWithAuth<Chore[]>('/chores'),
     get: (id: number) => fetchWithAuth<Chore>(`/chores/${id}`),
     create: (data: Partial<Chore>) => fetchWithAuth<Chore>('/chores', {

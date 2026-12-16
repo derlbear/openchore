@@ -103,6 +103,20 @@ func (e exporter) chores() error {
 		if err := e.schedules(c); err != nil {
 			return fmt.Errorf("exporting schedules: %w", err)
 		}
+		plans, err := store.FamilyTaskPlans(e.ctx, e.db, c.ID)
+		if err != nil {
+			return err
+		}
+		for _, p := range plans {
+			if p.RetiredOn != "" {
+				continue
+			}
+			item := FamilyPlanConfig{ID: p.ID, Mode: p.Mode, Anchor: p.Anchor, Weeks: p.Weeks, FirstDay: p.FirstDay, LastDay: p.LastDay, Target: p.Target, ActiveFrom: p.ActiveFrom}
+			for _, m := range p.Members {
+				item.Members = append(item.Members, FamilyMemberConfig{AssignTo: e.names[m.UserID], AssignToID: m.UserID, Points: m.Points})
+			}
+			c.FamilyPlans = append(c.FamilyPlans, item)
+		}
 	}
 	return nil
 }
@@ -117,7 +131,8 @@ func (e exporter) schedules(c *ChoreConfig) error {
 		COALESCE(CAST(specific_date AS TEXT),''),COALESCE(available_at,''),COALESCE(due_by,''),
 		expiry_penalty,expiry_penalty_value,points_multiplier,COALESCE(CAST(start_date AS TEXT),''),
 		COALESCE(CAST(end_date AS TEXT),''),recurrence_interval,COALESCE(CAST(recurrence_start AS TEXT),'')
-		FROM chore_schedules WHERE chore_id=? ORDER BY day_of_week,id`, func(rows *sql.Rows) error {
+		FROM chore_schedules WHERE chore_id=? AND id NOT IN (SELECT schedule_id FROM family_task_members)
+		ORDER BY day_of_week,id`, func(rows *sql.Rows) error {
 		var sc ScheduleConfig
 		var day *int
 		if err := rows.Scan(&sc.ID, &sc.AssignToID, &sc.AssignmentType, &sc.FCFSGroup, &day, &sc.SpecificDate,

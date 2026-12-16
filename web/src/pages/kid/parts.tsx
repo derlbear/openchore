@@ -79,6 +79,8 @@ export function ChoreGroups({ chores, viewOf, togglingIds, tts, onToggle, onPhot
                 busy={togglingIds?.has(c.schedule_id)}
                 tts={tts}
                 onToggle={onToggle ? () => onToggle(c, views[i]) : undefined}
+                onUndo={onToggle && c.available && !c.auto_complete && !c.completed && (c.family_task?.can_cancel || c.family_task?.can_undo)
+                  ? () => onToggle(c, { ...views[i], undo: true }) : undefined}
                 onPhoto={onPhoto ? () => onPhoto(c) : undefined}
                 onSpeak={onSpeak}
               />

@@ -107,6 +107,9 @@ func (pdc *PointsDecayChecker) check(ctx context.Context) {
 		nonBonusCount := 0
 		var missedTitles []string
 		for _, c := range chores {
+			if c.FamilyTask != nil && (c.FamilyTask.End != yesterday || c.FamilyTask.AttemptID != 0) {
+				continue
+			}
 			if !model.CountsTowardDay(c.Category) {
 				continue
 			}

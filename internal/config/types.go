@@ -136,21 +136,40 @@ type UserConfig struct {
 }
 
 type ChoreConfig struct {
-	ID               int64            `yaml:"id,omitempty"`
-	Title            string           `yaml:"title"`
-	Owner            string           `yaml:"owner,omitempty"`
-	OwnerID          int64            `yaml:"owner_id,omitempty"`
-	Description      string           `yaml:"description,omitempty"`
-	EstimatedMinutes *int             `yaml:"estimated_minutes,omitempty"`
-	Icon             string           `yaml:"icon,omitempty"`
-	Category         string           `yaml:"category"`
-	Points           int              `yaml:"points"`
-	MissedPenalty    int              `yaml:"missed_penalty,omitempty"`
-	RequiresApproval bool             `yaml:"requires_approval,omitempty"`
-	RequiresPhoto    bool             `yaml:"requires_photo,omitempty"`
-	AutoComplete     bool             `yaml:"auto_complete,omitempty"`
-	PhotoSource      string           `yaml:"photo_source,omitempty"`
-	Schedules        []ScheduleConfig `yaml:"schedules,omitempty"`
+	FamilyPlans      []FamilyPlanConfig `yaml:"family_plans,omitempty"`
+	ID               int64              `yaml:"id,omitempty"`
+	Title            string             `yaml:"title"`
+	Owner            string             `yaml:"owner,omitempty"`
+	OwnerID          int64              `yaml:"owner_id,omitempty"`
+	Description      string             `yaml:"description,omitempty"`
+	EstimatedMinutes *int               `yaml:"estimated_minutes,omitempty"`
+	Icon             string             `yaml:"icon,omitempty"`
+	Category         string             `yaml:"category"`
+	Points           int                `yaml:"points"`
+	MissedPenalty    int                `yaml:"missed_penalty,omitempty"`
+	RequiresApproval bool               `yaml:"requires_approval,omitempty"`
+	RequiresPhoto    bool               `yaml:"requires_photo,omitempty"`
+	AutoComplete     bool               `yaml:"auto_complete,omitempty"`
+	PhotoSource      string             `yaml:"photo_source,omitempty"`
+	Schedules        []ScheduleConfig   `yaml:"schedules,omitempty"`
+}
+
+type FamilyPlanConfig struct {
+	ID         int64                `yaml:"id,omitempty"`
+	Mode       string               `yaml:"mode"`
+	Anchor     string               `yaml:"anchor,omitempty"`
+	Weeks      int                  `yaml:"weeks"`
+	FirstDay   int                  `yaml:"first_day"`
+	LastDay    int                  `yaml:"last_day"`
+	Target     int                  `yaml:"target"`
+	ActiveFrom string               `yaml:"active_from,omitempty"`
+	Members    []FamilyMemberConfig `yaml:"members"`
+}
+
+type FamilyMemberConfig struct {
+	AssignTo   string `yaml:"assign_to"`
+	AssignToID int64  `yaml:"assign_to_id,omitempty"`
+	Points     int    `yaml:"points"`
 }
 
 type ScheduleConfig struct {

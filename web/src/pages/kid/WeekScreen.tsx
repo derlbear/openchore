@@ -82,7 +82,7 @@ export function WeekScreen({ user, data, viewOf, tts, onToggle, onPhoto, onSpeak
       <div className={s.strip} role="group" aria-label={t('kid.week.days')}>
         {dates.map(date => {
           const d = new Date(`${date}T00:00:00`);
-          const list = all.filter(c => c.date === date);
+          const list = all.filter(c => c.date === date && (!c.family_task?.flexible || date === c.family_task.end));
           const done = list.filter(isDone).length;
           const total = list.length;
           const isToday = date === data.today;

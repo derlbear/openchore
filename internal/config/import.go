@@ -235,6 +235,8 @@ func (m *merger) token(data []byte) (string, error) {
 		"SELECT * FROM rewards ORDER BY id",
 		"SELECT * FROM reward_assignments ORDER BY id",
 		"SELECT * FROM family_reward_limits ORDER BY reward_id",
+		"SELECT * FROM family_task_plans ORDER BY id",
+		"SELECT * FROM family_task_members ORDER BY schedule_id",
 		"SELECT * FROM streak_rewards ORDER BY id",
 		"SELECT key,value FROM app_settings WHERE key IN (" +
 			"'family_tablet_preferences','pets_enabled','pets_death_days','family_pet_mode','family_pet_achievements'," +

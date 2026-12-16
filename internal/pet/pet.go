@@ -200,6 +200,9 @@ func IsDone(c model.ScheduledChore) bool {
 func Summarize(chores []model.ScheduledChore) DayResult {
 	var d DayResult
 	for _, c := range chores {
+		if c.FamilyTask != nil && (c.Date != c.FamilyTask.End || c.FamilyTask.AttemptID != 0) {
+			continue
+		}
 		if !model.CountsTowardDay(c.Category) {
 			continue
 		}
@@ -216,6 +219,9 @@ func Summarize(chores []model.ScheduledChore) DayResult {
 // without waiting for chores that unlock this evening.
 func CaughtUp(today []model.ScheduledChore) bool {
 	for _, c := range today {
+		if c.FamilyTask != nil && c.FamilyTask.Flexible {
+			continue
+		}
 		if model.CountsTowardDay(c.Category) && c.Available && !IsDone(c) {
 			return false
 		}

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import i18n from '../../i18n';
 import type { ScheduledChore, RewardCommitment, PointTransaction } from '../../types';
-import { choreView, siblingTook, type ChoreViewContext } from './choreView';
+import { choreView, gates, siblingTook, type ChoreViewContext } from './choreView';
 import { daysToGoal, goalProgress } from './goals';
 import { weekDates } from './WeekScreen';
 
@@ -24,6 +24,17 @@ beforeAll(async () => {
 });
 
 describe('choreView', () => {
+  it('shows flexible quota and the shared confirmation without holding daily gates open', () => {
+    const task = { plan_id: 1, start: TODAY, end: '2026-09-27', target: 2, done: 1, next_slot: 2,
+      day_points: 5, held_day_points: 0, flexible: true, joint: true, waiting: 'waiting' as const,
+      confirmed: 1, participants: 2, can_confirm: true };
+    const item = chore({ family_task: task });
+    expect(gates([item])).toEqual({ requiredDone: true, bonusOpen: true });
+    const view = choreView(item, ctx);
+    expect(view.canToggle).toBe(true);
+    expect(view.meta).toContain('1 of 2 done');
+    expect(view.checkLabel).toBe('Confirm my participation');
+  });
   it('a plain chore is to do, with its points', () => {
     const v = choreView(chore(), ctx);
     expect(v).toMatchObject({ state: 'todo', canToggle: true, points: 5, urgent: false });

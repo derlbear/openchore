@@ -370,6 +370,9 @@ func (h *ChoreHandler) DeleteSchedule(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid schedule id")
 		return
 	}
+	if h.rejectFamilyCarrier(w, r, scheduleID) {
+		return
+	}
 	if err := h.store.DeleteSchedule(r.Context(), scheduleID); err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to delete schedule")
 		return
@@ -395,6 +398,9 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.rejectFamilyCarrier(w, r, scheduleID) {
+		return
+	}
 	var req completeChoreRequest
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
@@ -778,6 +784,11 @@ func (h *ChoreHandler) Uncomplete(w http.ResponseWriter, r *http.Request) {
 // Returns a non-zero HTTP status and message on failure. Shared by the
 // uncheck endpoint and Undo in the points history.
 func (h *ChoreHandler) uncomplete(r *http.Request, scheduleID int64, dateStr string) (int, string) {
+	if found, err := h.store.IsFamilyTaskSchedule(r.Context(), scheduleID); err != nil {
+		return http.StatusInternalServerError, "could not load schedule"
+	} else if found {
+		return http.StatusConflict, "use the family task action for this schedule"
+	}
 	// Get the schedule to check for FCFS
 	schedule, _ := h.store.GetSchedule(r.Context(), scheduleID)
 	if schedule != nil && !canActOnSchedule(UserFromContext(r.Context()), schedule) {
@@ -1071,14 +1082,8 @@ func (h *ChoreHandler) shouldAwardBonusPoints(ctx context.Context, userID int64,
 	if err != nil {
 		return false
 	}
-	for _, c := range todayChores {
-		if c.Category == model.CategoryRequired || c.Category == model.CategoryCore {
-			if !c.Completed || c.CompletionStatus == nil || (*c.CompletionStatus != model.StatusApproved && *c.CompletionStatus != model.StatusExcused) {
-				return false
-			}
-		}
-	}
-	return true
+	_, bonus := store.DailyTaskGates(todayChores)
+	return bonus
 }
 
 // shouldAwardCorePoints returns true if all required chores for the
@@ -1088,14 +1093,8 @@ func (h *ChoreHandler) shouldAwardCorePoints(ctx context.Context, userID int64, 
 	if err != nil {
 		return false
 	}
-	for _, c := range todayChores {
-		if c.Category == model.CategoryRequired {
-			if !c.Completed || c.CompletionStatus == nil || (*c.CompletionStatus != model.StatusApproved && *c.CompletionStatus != model.StatusExcused) {
-				return false
-			}
-		}
-	}
-	return true
+	core, _ := store.DailyTaskGates(todayChores)
+	return core
 }
 
 // creditPendingBonusPoints retroactively credits approved bonus completions
@@ -1115,7 +1114,7 @@ func (h *ChoreHandler) creditPendingBonusPoints(ctx context.Context, userID int6
 		return
 	}
 	for _, sc := range scheduled {
-		if sc.Category != model.CategoryBonus || sc.CompletionID == nil {
+		if sc.FamilyTask != nil || sc.Category != model.CategoryBonus || sc.CompletionID == nil {
 			continue
 		}
 		// Only approved completions get points; pending bonus completions
@@ -1196,7 +1195,7 @@ func (h *ChoreHandler) creditPendingCorePoints(ctx context.Context, userID int64
 		return
 	}
 	for _, sc := range scheduled {
-		if sc.Category != model.CategoryCore || sc.CompletionID == nil {
+		if sc.FamilyTask != nil || sc.Category != model.CategoryCore || sc.CompletionID == nil {
 			continue
 		}
 		// Only approved completions get points; pending completions
@@ -1230,6 +1229,9 @@ func (h *ChoreHandler) Excuse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if h.rejectFamilyCarrier(w, r, scheduleID) {
+		return
+	}
 	var req ExcuseRequest
 	_ = decodeJSON(r, &req)
 

@@ -38,6 +38,7 @@ export interface ChoreView {
   checkLabel?: string;
   /** Rejected by a grown-up: a tap clears the old try and starts again. */
   retry: boolean;
+  undo?: boolean;
   /** Done, but a photo still has to be added from another device. */
   needsPhotoProof: boolean;
 }
@@ -76,6 +77,24 @@ export function choreView(c: ScheduledChore, ctx: ChoreViewContext): ChoreView {
   const base: ChoreView = {
     cat, state: 'todo', urgent: false, photo, canToggle: isToday, retry: false, needsPhotoProof: false,
   };
+  const task = c.family_task;
+  if (task) {
+    const progress = t('familyTasks.progress', { done: task.done, target: task.target });
+    const joint = task.joint ? [t('familyTasks.modes.joint')] : [];
+    const deadline = task.flexible ? [t('familyTasks.deadline', { date: task.end })] : [];
+    const note = c.completion_status === 'excused' ? t('kid.chore.excused')
+      : task.waiting === 'approval' ? t('familyTasks.awaitingApproval')
+      : task.waiting ? t('familyTasks.confirmedCount', { done: task.confirmed ?? 0, target: task.participants ?? 0 })
+      : '';
+    const canToggle = isToday && c.available && !c.auto_complete && (c.completed ? !!task.can_undo && c.completion_status !== 'excused'
+      : task.waiting ? !!task.can_confirm : true);
+    return {
+      ...base, canToggle, state: c.completed ? 'done' : task.waiting && !task.can_confirm ? 'waiting' : 'todo',
+      meta: [...joint, progress, ...deadline, note].filter(Boolean).join(' · '), points: c.completed ? undefined : pts,
+      photo: photo && !task.waiting && !c.completed,
+      checkLabel: task.can_confirm ? t('familyTasks.confirm') : undefined,
+    };
+  }
 
   const doneAt = c.completed_at ? new Date(c.completed_at) : null;
   const doneAtLine = doneAt && !Number.isNaN(doneAt.getTime())

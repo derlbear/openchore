@@ -41,7 +41,7 @@ export function TodayScreen({ user, data, now, viewOf, tts, onToggle, onPhoto, o
 
   // One mark per chore, in list order, so the shape row reads like the list.
   const items: DayProgressItem[] = CAT_ORDER.flatMap(cat =>
-    chores.filter(c => catFromCategory(c.category) === cat).map(c => {
+    chores.filter(c => catFromCategory(c.category) === cat && (!c.family_task?.flexible || c.date === c.family_task.end)).map(c => {
       const done = isDone(c);
       const at = done && c.completed_at ? new Date(c.completed_at) : null;
       return { cat, done, at: at && !Number.isNaN(at.getTime()) ? dayFraction(at) : undefined };
@@ -57,6 +57,11 @@ export function TodayScreen({ user, data, now, viewOf, tts, onToggle, onPhoto, o
   let earned = 0;
   let pending = 0;
   for (const c of chores) {
+    if (c.family_task) {
+      earned += c.family_task.day_points;
+      pending += c.family_task.held_day_points;
+      continue;
+    }
     if (!c.completed) continue;
     if (c.category === 'core' && !requiredDone) pending += c.points_value || 0;
     else earned += c.points_value || 0;

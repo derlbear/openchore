@@ -24,6 +24,9 @@ const MinAssigned = 5
 func SummarizeDay(date string, chores []model.ScheduledChore, finished bool) model.ScoreDay {
 	d := model.ScoreDay{Date: date}
 	for _, c := range chores {
+		if c.FamilyTask != nil && (date != c.FamilyTask.End || c.FamilyTask.AttemptID != 0) {
+			continue
+		}
 		status := ""
 		if c.CompletionStatus != nil {
 			status = *c.CompletionStatus
@@ -32,7 +35,7 @@ func SummarizeDay(date string, chores []model.ScheduledChore, finished bool) mod
 			continue // excused: out of both sides
 		}
 		done := c.Completed && status != model.StatusRejected
-		own := c.AssignmentType == "" || c.AssignmentType == model.AssignmentIndividual
+		own := c.AssignmentType == "" || c.AssignmentType == model.AssignmentIndividual || c.AssignmentType == model.TaskJoint
 		switch {
 		case model.CountsTowardDay(c.Category) && own:
 			// Worth the chore's own point value (a schedule's multiplier

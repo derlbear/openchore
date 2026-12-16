@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -483,13 +484,15 @@ func (s *Store) ScheduleExistsForDate(ctx context.Context, choreID, userID int64
 const scheduleColumns = `id, chore_id, assigned_to, assignment_type, fcfs_group_id, day_of_week, specific_date, available_at, points_multiplier, start_date, end_date, recurrence_interval, recurrence_start, due_by, expiry_penalty, expiry_penalty_value, created_at`
 
 func (s *Store) ListSchedulesForChore(ctx context.Context, choreID int64) ([]model.ChoreSchedule, error) {
-	return s.querySchedules(ctx, `SELECT `+scheduleColumns+` FROM chore_schedules WHERE chore_id = ? ORDER BY id`, choreID)
+	return s.querySchedules(ctx, `SELECT `+scheduleColumns+` FROM chore_schedules WHERE chore_id = ? AND id NOT IN
+		(SELECT schedule_id FROM family_task_members) ORDER BY id`, choreID)
 }
 
 // ListAllSchedules returns every chore schedule, for overviews such as who
 // each chore is assigned to.
 func (s *Store) ListAllSchedules(ctx context.Context) ([]model.ChoreSchedule, error) {
-	return s.querySchedules(ctx, `SELECT `+scheduleColumns+` FROM chore_schedules ORDER BY chore_id, id`)
+	return s.querySchedules(ctx, `SELECT `+scheduleColumns+` FROM chore_schedules WHERE id NOT IN
+		(SELECT schedule_id FROM family_task_members) ORDER BY chore_id, id`)
 }
 
 func (s *Store) querySchedules(ctx context.Context, query string, args ...any) ([]model.ChoreSchedule, error) {
@@ -514,9 +517,7 @@ func (s *Store) GetScheduledChoresForUser(ctx context.Context, userID int64, dat
 	return scheduledChoresForUser(ctx, s.db, userID, dates, now)
 }
 
-func scheduledChoresForUser(ctx context.Context, q interface {
-	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
-}, userID int64, dates []string, now time.Time) ([]model.ScheduledChore, error) {
+func scheduledChoresForUser(ctx context.Context, q FamilyTaskDB, userID int64, dates []string, now time.Time) ([]model.ScheduledChore, error) {
 	if len(dates) == 0 {
 		return nil, nil
 	}
@@ -648,7 +649,11 @@ func scheduledChoresForUser(ctx context.Context, q interface {
 		}
 	}
 
-	return results, nil
+	projected, err := projectFamilyTasks(ctx, q, userID, dates, now)
+	if err != nil {
+		return nil, err
+	}
+	return append(results, projected...), nil
 }
 
 // --- Completions ---
@@ -704,7 +709,7 @@ func (s *Store) CompleteChoreAndCreditPoints(ctx context.Context, cc *model.Chor
 				cc.CompletedBy, pts, model.ReasonChoreComplete, cc.ID); err != nil {
 				return err
 			}
-			if err := s.applyAutoContributeTx(ctx, tx, cc.CompletedBy, cc.ID, pts); err != nil {
+			if err := applyAutoContributeTx(ctx, tx, cc.CompletedBy, cc.ID, pts); err != nil {
 				return err
 			}
 		}
@@ -718,6 +723,9 @@ func (s *Store) CompleteChoreAndCreditPoints(ctx context.Context, cc *model.Chor
 		}
 	}
 
+	if err := releaseFamilyTaskPoints(ctx, tx, cc.ID); err != nil {
+		return err
+	}
 	milestone, err := recordCompletionStreakTx(ctx, tx, cc.ID, true)
 	if err != nil {
 		return err
@@ -763,11 +771,14 @@ func (s *Store) ApproveCompletionAndCreditPoints(ctx context.Context, completion
 			userID, pts, model.ReasonChoreComplete, completionID); err != nil {
 			return nil, err
 		}
-		if err := s.applyAutoContributeTx(ctx, tx, userID, completionID, pts); err != nil {
+		if err := applyAutoContributeTx(ctx, tx, userID, completionID, pts); err != nil {
 			return nil, err
 		}
 	}
 
+	if err := releaseFamilyTaskPoints(ctx, tx, completionID); err != nil {
+		return nil, err
+	}
 	milestone, err := recordCompletionStreakTx(ctx, tx, completionID, true)
 	if err != nil {
 		return nil, err
@@ -849,6 +860,9 @@ func (s *Store) ExcuseChoreAndRefundPenalty(ctx context.Context, scheduleID int6
 		}
 	}
 
+	if err := releaseFamilyTaskPoints(ctx, tx, completionID); err != nil {
+		return nil, err
+	}
 	milestone, err := recordCompletionStreakTx(ctx, tx, completionID, !wasResolved)
 	if err != nil {
 		return nil, err
@@ -964,7 +978,7 @@ func (s *Store) UncompleteChoreAndDebitPoints(ctx context.Context, scheduleID in
 			userID, -netPoints, model.ReasonChoreUncomplete, completionID); err != nil {
 			return err
 		}
-		if err := s.reverseAutoContributeTx(ctx, tx, userID, completionID); err != nil {
+		if err := reverseAutoContributeTx(ctx, tx, userID, completionID); err != nil {
 			return err
 		}
 	}
@@ -1028,6 +1042,9 @@ func (s *Store) ReviveCompletionAndReverseDebits(ctx context.Context, id int64) 
 		return err
 	}
 	if _, err := recordCompletionStreakTx(ctx, tx, id, false); err != nil {
+		return err
+	}
+	if err := releaseFamilyTaskPoints(ctx, tx, id); err != nil {
 		return err
 	}
 
@@ -1308,7 +1325,7 @@ func (s *Store) CreditChorePoints(ctx context.Context, userID, completionID int6
 		return err
 	}
 	defer tx.Rollback()
-	if err := s.creditChorePointsTx(ctx, tx, userID, completionID, amount); err != nil {
+	if err := creditChorePointsTx(ctx, tx, userID, completionID, amount); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -1332,21 +1349,21 @@ func (s *Store) CreditChorePointsUpTo(ctx context.Context, userID, completionID 
 		return err
 	}
 	if target > credited {
-		if err := s.creditChorePointsTx(ctx, tx, userID, completionID, target-credited); err != nil {
+		if err := creditChorePointsTx(ctx, tx, userID, completionID, target-credited); err != nil {
 			return err
 		}
 	}
 	return tx.Commit()
 }
 
-func (s *Store) creditChorePointsTx(ctx context.Context, tx *sql.Tx, userID, completionID int64, amount int) error {
+func creditChorePointsTx(ctx context.Context, tx *sql.Tx, userID, completionID int64, amount int) error {
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note)
 		 VALUES (?, ?, ?, ?, '')`,
 		userID, amount, model.ReasonChoreComplete, completionID); err != nil {
 		return err
 	}
-	return s.applyAutoContributeTx(ctx, tx, userID, completionID, amount)
+	return applyAutoContributeTx(ctx, tx, userID, completionID, amount)
 }
 
 func (s *Store) DebitChorePoints(ctx context.Context, userID, completionID int64, amount int) error {
@@ -1361,7 +1378,7 @@ func (s *Store) DebitChorePoints(ctx context.Context, userID, completionID int64
 		userID, -amount, model.ReasonChoreUncomplete, completionID); err != nil {
 		return err
 	}
-	if err := s.reverseAutoContributeTx(ctx, tx, userID, completionID); err != nil {
+	if err := reverseAutoContributeTx(ctx, tx, userID, completionID); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -1506,7 +1523,7 @@ func (s *Store) ReverseStrayChoreCredit(ctx context.Context, txnID int64) error 
 		}
 		return err
 	}
-	if err := s.reverseAutoContributeTx(ctx, tx, orig.UserID, *orig.ReferenceID); err != nil {
+	if err := reverseAutoContributeTx(ctx, tx, orig.UserID, *orig.ReferenceID); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -3016,7 +3033,7 @@ func (s *Store) BreakCommitment(ctx context.Context, userID, commitmentID int64)
 // join order). Each commitment is capped at its remaining target — for
 // shared shares the cap is the *pool's* remaining capacity so the last kid
 // in can't push the pool past 100%. Stops when the credit is exhausted.
-func (s *Store) applyAutoContributeTx(ctx context.Context, tx *sql.Tx, userID, completionID int64, creditAmount int) error {
+func applyAutoContributeTx(ctx context.Context, tx *sql.Tx, userID, completionID int64, creditAmount int) error {
 	if creditAmount <= 0 {
 		return nil
 	}
@@ -3113,7 +3130,7 @@ func (s *Store) applyAutoContributeTx(ctx context.Context, tx *sql.Tx, userID, c
 // reverseAutoContributeTx reverses any auto-contributions tied to this
 // completion if their commitment is still active. Idempotent: looks for a
 // previously emitted reversal note and skips work it already did.
-func (s *Store) reverseAutoContributeTx(ctx context.Context, tx *sql.Tx, userID, completionID int64) error {
+func reverseAutoContributeTx(ctx context.Context, tx *sql.Tx, userID, completionID int64) error {
 	autoNote := fmt.Sprintf("auto:completion:%d", completionID)
 	revertNote := fmt.Sprintf("auto_revert:completion:%d", completionID)
 
@@ -3839,7 +3856,7 @@ func (s *Store) UncompleteFCFSGroupAndDebitPoints(ctx context.Context, groupID, 
 			c.userID, -c.net, model.ReasonChoreUncomplete, c.completionID); err != nil {
 			return nil, err
 		}
-		if err := s.reverseAutoContributeTx(ctx, tx, c.userID, c.completionID); err != nil {
+		if err := reverseAutoContributeTx(ctx, tx, c.userID, c.completionID); err != nil {
 			return nil, err
 		}
 	}
@@ -4367,7 +4384,22 @@ func (s *Store) ReportKidSummaries(ctx context.Context, startDate, endDate strin
 		r.TotalAssigned = r.TotalCompleted + totalMissed
 		results = append(results, r)
 	}
-	return results, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	misses, err := s.familyMisses(ctx, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[int64]int{}
+	for _, m := range misses {
+		counts[m.user] += m.chore.FamilyTask.Target - m.chore.FamilyTask.Done
+	}
+	for i := range results {
+		results[i].TotalAssigned += counts[results[i].UserID]
+	}
+	return results, nil
 }
 
 type MissedChoreRow struct {
@@ -4393,8 +4425,7 @@ func (s *Store) ReportMostMissed(ctx context.Context, startDate, endDate string)
 		AND cc.uncompleted_at IS NULL
 		AND cc.completion_date >= ? AND cc.completion_date <= ?
 		GROUP BY c.id, c.title
-		ORDER BY miss_count DESC
-		LIMIT 10`
+		ORDER BY miss_count DESC`
 
 	rows, err := s.db.QueryContext(ctx, query, startDate, endDate)
 	if err != nil {
@@ -4410,7 +4441,35 @@ func (s *Store) ReportMostMissed(ctx context.Context, startDate, endDate string)
 		}
 		results = append(results, r)
 	}
-	return results, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	misses, err := s.familyMisses(ctx, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	index := map[int64]int{}
+	for i, r := range results {
+		index[r.ChoreID] = i
+	}
+	for _, m := range misses {
+		i, ok := index[m.chore.ChoreID]
+		if !ok {
+			i = len(results)
+			index[m.chore.ChoreID] = i
+			results = append(results, MissedChoreRow{ChoreID: m.chore.ChoreID, ChoreName: m.chore.Title})
+		}
+		results[i].MissCount += m.chore.FamilyTask.Target - m.chore.FamilyTask.Done
+		names := strings.Split(results[i].Kids, ",")
+		if results[i].Kids == "" {
+			results[i].Kids = m.name
+		} else if !slices.Contains(names, m.name) {
+			results[i].Kids += "," + m.name
+		}
+	}
+	slices.SortStableFunc(results, func(a, b MissedChoreRow) int { return b.MissCount - a.MissCount })
+	return results[:min(10, len(results))], nil
 }
 
 type TrendDayRow struct {
@@ -4448,7 +4507,29 @@ func (s *Store) ReportCompletionTrend(ctx context.Context, startDate, endDate st
 		r.Date = normalizeDate(r.Date)
 		results = append(results, r)
 	}
-	return results, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	misses, err := s.familyMisses(ctx, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	index := map[string]int{}
+	for i, r := range results {
+		index[r.Date] = i
+	}
+	for _, m := range misses {
+		i, ok := index[m.chore.Date]
+		if !ok {
+			i = len(results)
+			index[m.chore.Date] = i
+			results = append(results, TrendDayRow{Date: m.chore.Date})
+		}
+		results[i].Assigned += m.chore.FamilyTask.Target - m.chore.FamilyTask.Done
+	}
+	slices.SortFunc(results, func(a, b TrendDayRow) int { return strings.Compare(a.Date, b.Date) })
+	return results, nil
 }
 
 type CategoryStatRow struct {
@@ -4487,7 +4568,29 @@ func (s *Store) ReportCategoryBreakdown(ctx context.Context, startDate, endDate 
 		}
 		results = append(results, r)
 	}
-	return results, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	misses, err := s.familyMisses(ctx, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	index := map[string]int{}
+	for i, r := range results {
+		index[r.Category] = i
+	}
+	for _, m := range misses {
+		i, ok := index[m.chore.Category]
+		if !ok {
+			i = len(results)
+			index[m.chore.Category] = i
+			results = append(results, CategoryStatRow{Category: m.chore.Category})
+		}
+		results[i].TotalAssigned += m.chore.FamilyTask.Target - m.chore.FamilyTask.Done
+	}
+	slices.SortFunc(results, func(a, b CategoryStatRow) int { return strings.Compare(a.Category, b.Category) })
+	return results, nil
 }
 
 type PointsSummaryRow struct {

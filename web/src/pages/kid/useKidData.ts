@@ -155,7 +155,7 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
    * Tap on a chore's check. Completes or uncompletes it, and reports whether
    * the photo sheet or the celebration should open.
    */
-  const toggle = useCallback(async (chore: ScheduledChore, opts2: { retry?: boolean } = {}): Promise<ToggleResult> => {
+  const toggle = useCallback(async (chore: ScheduledChore, opts2: { retry?: boolean; undo?: boolean } = {}): Promise<ToggleResult> => {
     if (chore.date !== today) return {};
     // A first-come chore a sibling took is theirs: unchecking it here would
     // undo their work and points, so only they or a parent can, and while
@@ -170,6 +170,17 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
     if (togglingRef.current.has(chore.schedule_id)) return {};
     setTogglingIds(prev => new Set(prev).add(chore.schedule_id));
     try {
+      if (chore.family_task) {
+        const task = chore.family_task;
+        const action = chore.completed || opts2.undo ? 'undo' : task.can_confirm ? 'confirm' : 'submit';
+        if (action === 'submit' && chore.requires_photo) return { needsPhoto: true };
+        await api.chores.familyAction(chore.schedule_id, {
+          action, date: chore.date, window_start: task.start,
+          attempt_id: action === 'undo' && !task.can_cancel ? task.last_attempt_id : task.attempt_id, slot: task.next_slot,
+        });
+        await refreshAll();
+        return { finished: false };
+      }
       if (chore.completed && !opts2.retry) {
         await api.chores.uncomplete(chore.schedule_id, chore.date);
         await refreshAll();

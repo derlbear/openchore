@@ -211,6 +211,11 @@ func (m *merger) mergeChores() error {
 				return err
 			}
 		}
+		for j, plan := range c.FamilyPlans {
+			if err := m.mergeFamilyPlan(itemPath(path+".family_plans", j), choreID, plan); err != nil {
+				return err
+			}
+		}
 	}
 	return nil
 }

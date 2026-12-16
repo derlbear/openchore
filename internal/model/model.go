@@ -715,36 +715,37 @@ type WebhookDelivery struct {
 
 // ScheduledChore is a denormalized view returned by the chores-for-user endpoint.
 type ScheduledChore struct {
-	ScheduleID         int64      `json:"schedule_id"`
-	ChoreID            int64      `json:"chore_id"`
-	Title              string     `json:"title"`
-	Description        string     `json:"description"`
-	Category           string     `json:"category"`
-	Icon               string     `json:"icon,omitempty"`
-	PointsValue        int        `json:"points_value"`
-	MissedPenaltyValue int        `json:"missed_penalty_value"`
-	EstimatedMinutes   *int       `json:"estimated_minutes,omitempty"`
-	RequiresApproval   bool       `json:"requires_approval"`
-	RequiresPhoto      bool       `json:"requires_photo"`
-	PhotoSource        string     `json:"photo_source"`
-	AutoComplete       bool       `json:"auto_complete"`
-	AssignmentType     string     `json:"assignment_type"`
-	AvailableAt        *string    `json:"available_at,omitempty"`
-	DueBy              *string    `json:"due_by,omitempty"`
-	ExpiryPenalty      string     `json:"expiry_penalty"`
-	ExpiryPenaltyValue int        `json:"expiry_penalty_value"`
-	Available          bool       `json:"available"`
-	Expired            bool       `json:"expired"`
-	Completed          bool       `json:"completed"`
-	CompletionID       *int64     `json:"completion_id,omitempty"`
-	CompletedAt        *time.Time `json:"completed_at,omitempty"`
-	PhotoURL           *string    `json:"photo_url,omitempty"`
-	CompletionStatus   *string    `json:"completion_status,omitempty"`
-	AIFeedback         *string    `json:"ai_feedback,omitempty"`
-	CompletedByName    string     `json:"completed_by_name,omitempty"`
-	CompletedBySibling bool       `json:"completed_by_sibling,omitempty"`
-	TTSAudioURL        string     `json:"tts_audio_url,omitempty"`
-	Date               string     `json:"date"`
+	FamilyTask         *FamilyTaskProgress `json:"family_task,omitempty"`
+	ScheduleID         int64               `json:"schedule_id"`
+	ChoreID            int64               `json:"chore_id"`
+	Title              string              `json:"title"`
+	Description        string              `json:"description"`
+	Category           string              `json:"category"`
+	Icon               string              `json:"icon,omitempty"`
+	PointsValue        int                 `json:"points_value"`
+	MissedPenaltyValue int                 `json:"missed_penalty_value"`
+	EstimatedMinutes   *int                `json:"estimated_minutes,omitempty"`
+	RequiresApproval   bool                `json:"requires_approval"`
+	RequiresPhoto      bool                `json:"requires_photo"`
+	PhotoSource        string              `json:"photo_source"`
+	AutoComplete       bool                `json:"auto_complete"`
+	AssignmentType     string              `json:"assignment_type"`
+	AvailableAt        *string             `json:"available_at,omitempty"`
+	DueBy              *string             `json:"due_by,omitempty"`
+	ExpiryPenalty      string              `json:"expiry_penalty"`
+	ExpiryPenaltyValue int                 `json:"expiry_penalty_value"`
+	Available          bool                `json:"available"`
+	Expired            bool                `json:"expired"`
+	Completed          bool                `json:"completed"`
+	CompletionID       *int64              `json:"completion_id,omitempty"`
+	CompletedAt        *time.Time          `json:"completed_at,omitempty"`
+	PhotoURL           *string             `json:"photo_url,omitempty"`
+	CompletionStatus   *string             `json:"completion_status,omitempty"`
+	AIFeedback         *string             `json:"ai_feedback,omitempty"`
+	CompletedByName    string              `json:"completed_by_name,omitempty"`
+	CompletedBySibling bool                `json:"completed_by_sibling,omitempty"`
+	TTSAudioURL        string              `json:"tts_audio_url,omitempty"`
+	Date               string              `json:"date"`
 }
 
 // PossiblePoints is the most a person can earn from their scheduled chores

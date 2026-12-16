@@ -132,6 +132,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 
 			// Any user can complete/uncomplete chores
 			r.Post("/schedules/{scheduleID}/complete", chores.Complete)
+			r.Post("/family/tasks/{scheduleID}/action", chores.FamilyTaskAction)
 			r.Delete("/schedules/{scheduleID}/complete", chores.Uncomplete)
 			r.Post("/upload", chores.UploadPhoto)
 			r.Put("/completions/{id}/photo", chores.AttachPhoto)
@@ -184,6 +185,10 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Delete("/chores/{id}", chores.Delete)
 
 				r.Get("/chores/{id}/schedules", chores.ListSchedules)
+				r.Get("/chores/{id}/family-plans", chores.FamilyPlans)
+				r.Post("/chores/{id}/family-plans", chores.CreateFamilyPlan)
+				r.Delete("/chores/{id}/family-plans/{planID}", chores.RetireFamilyPlan)
+				r.Get("/family/task-reviews", chores.FamilyTaskReviews)
 				r.Post("/chores/{id}/schedules", chores.CreateSchedule)
 				r.Delete("/chores/{id}/schedules/{scheduleID}", chores.DeleteSchedule)
 				r.Get("/schedules", chores.ListAllSchedules)

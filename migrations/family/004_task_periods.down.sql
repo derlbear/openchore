@@ -1,0 +1,9 @@
+DROP TRIGGER family_task_schedule_identity;
+DROP TRIGGER family_task_keep_schedule;
+DROP TRIGGER family_task_keep_profile;
+DROP TRIGGER family_task_keep_chore;
+DROP TABLE family_task_excuses;
+DROP TABLE family_task_participation;
+DROP TABLE family_task_attempts;
+DROP TABLE family_task_members;
+DROP TABLE family_task_plans;

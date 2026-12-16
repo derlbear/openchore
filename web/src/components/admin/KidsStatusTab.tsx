@@ -165,7 +165,11 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
     const reason = window.prompt(promptMsg);
     if (reason === null) return; // user cancelled prompt
     try {
-      await api.chores.excuse(chore.schedule_id, chore.date, reason);
+      if (chore.family_task) {
+        await api.chores.familyAction(chore.schedule_id, { action: 'excuse', date: chore.date, window_start: chore.family_task.start });
+      } else {
+        await api.chores.excuse(chore.schedule_id, chore.date, reason);
+      }
       load();
     } catch (err) {
       console.error('Failed to excuse chore:', err);
@@ -186,7 +190,15 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
     setToggling(key);
     setActionError(null);
     try {
-      if (chore.completed) {
+      if (chore.family_task) {
+        const task = chore.family_task;
+        const action = chore.completion_status === 'excused' ? 'unexcuse'
+          : chore.completed ? 'undo' : task.attempt_id ? 'approve' : 'submit';
+        await api.chores.familyAction(chore.schedule_id, {
+          action, date: chore.date, window_start: task.start, slot: task.next_slot,
+          attempt_id: action === 'undo' ? task.last_attempt_id : task.attempt_id,
+        });
+      } else if (chore.completed) {
         await api.chores.uncomplete(chore.schedule_id, chore.date);
       } else {
         await api.chores.complete(chore.schedule_id, chore.date);

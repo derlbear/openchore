@@ -274,6 +274,21 @@ chores:
         days: [daily]
         expiry: block
 
+  # Flexible shared assignment. Offsets start on Monday (0).
+  # - title: "Take out paper recycling"
+  #   category: core
+  #   family_plans:
+  #     - mode: joint              # individual | fcfs | joint
+  #       weeks: 1                 # 0 = every day, 2 = a two-week cycle
+  #       first_day: 4             # Friday
+  #       last_day: 6              # Sunday, inclusive
+  #       target: 1                # completions per window
+  #       members:
+  #         - assign_to: Emma
+  #           points: 2
+  #         - assign_to: Lily
+  #           points: 2
+
 rewards:
   - name: "Extra Screen Time"
     icon: "📺"
