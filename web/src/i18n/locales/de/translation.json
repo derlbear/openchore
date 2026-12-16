@@ -1,4 +1,50 @@
 {
+  "backup": {
+    "title": "Datensicherung & Wiederherstellung",
+    "confidential": "Backups enthalten vertrauliche Familiendaten, Fotos und PIN-Hashes. Bewahre die ZIP-Dateien geschützt auf.",
+    "download": "Vollständiges Backup herunterladen",
+    "restore": "Vorhandenes Backup wiederherstellen",
+    "file": "ZIP-Backup auswählen",
+    "setupKey": "Wiederherstellungsschlüssel",
+    "setupHelp": "Verwende den Schlüssel aus OPENCHORE_RESTORE_TOKEN auf diesem neuen Server.",
+    "preview": "Backup prüfen",
+    "created": "Erstellt am {{date}} · OpenChore {{version}}",
+    "counts": "{{users}} Profile · {{chores}} Aufgaben · {{completions}} Erledigungen",
+    "schema": "Datenbankschema {{upstream}} · Family Edition {{family}}",
+    "replace": "Die Wiederherstellung ersetzt die aktuelle Datenbank und Medien. OpenChore sichert zuerst den aktuellen Stand. Danach ist eine erneute Anmeldung erforderlich.",
+    "confirm": "Wiederherstellung bestätigen",
+    "working": "Wird verarbeitet …",
+    "restarting": "OpenChore stellt das Backup wieder her und startet neu …",
+    "automatic": "Automatische Sicherungen",
+    "frequency": "Häufigkeit",
+    "frequencies": {
+      "off": "Deaktiviert",
+      "daily": "Täglich",
+      "weekly": "Wöchentlich (montags)"
+    },
+    "time": "Uhrzeit des Servers",
+    "retention": "Aufbewahrung automatischer Sicherungen in Tagen",
+    "save": "Speichern",
+    "saved": "Sicherungsplan gespeichert.",
+    "stored": "Gespeicherte Sicherungen",
+    "empty": "Es sind noch keine Sicherungen gespeichert.",
+    "delete": "Löschen",
+    "deleteConfirm": "Soll die Sicherung {{name}} dauerhaft gelöscht werden?",
+    "errors": {
+      "error": "Der Sicherungsvorgang konnte nicht abgeschlossen werden.",
+      "limit": "Das Backup überschreitet die zulässige Größe.",
+      "archive": "Das Backup ist beschädigt oder enthält nicht unterstützte Daten.",
+      "version": "Diese Backup- oder Datenbankversion ist mit diesem Server nicht kompatibel.",
+      "busy": "Es läuft bereits ein Sicherungs- oder Wiederherstellungsvorgang.",
+      "preview": "Prüfe das Backup erneut, bevor du die Wiederherstellung bestätigst.",
+      "not_empty": "Die Einrichtung kann nur auf einer leeren Installation aus einem Backup wiederhergestellt werden.",
+      "missing": "Die Sicherung wurde nicht gefunden.",
+      "schedule": "Prüfe Uhrzeit und Aufbewahrungsdauer.",
+      "setup_key": "Der Wiederherstellungsschlüssel fehlt oder ist ungültig.",
+      "failed": "Die Wiederherstellung ist fehlgeschlagen. Der vorherige Stand ist verfügbar.",
+      "waiting": "Der Server meldet noch kein Ergebnis. Warte auf den Neustart und öffne OpenChore danach erneut."
+    }
+  },
   "admin": {
     "activityTab": {
       "empty": "Noch keine Aktivitäten",

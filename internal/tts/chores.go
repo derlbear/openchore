@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/liftedkilt/openchore/internal/backup"
 	"github.com/liftedkilt/openchore/internal/model"
 	"github.com/liftedkilt/openchore/internal/store"
 )
@@ -66,6 +67,8 @@ func (a *ChoreAudio) Generate(ctx context.Context, c *model.Chore) (string, erro
 	if err != nil {
 		return "", err
 	}
+	unlock := backup.MediaWrite()
+	defer unlock()
 	if err := os.MkdirAll(Dir, 0750); err != nil {
 		return "", fmt.Errorf("creating TTS directory: %w", err)
 	}
@@ -94,6 +97,8 @@ func (a *ChoreAudio) GenerateAsync(c model.Chore) {
 
 // Remove deletes a chore's audio file.
 func Remove(choreID int64) {
+	unlock := backup.MediaWrite()
+	defer unlock()
 	path := filepath.Join(Dir, fmt.Sprintf("chore_%d.mp3", choreID))
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		log.Printf("tts: removing %s: %v", path, err)
@@ -148,6 +153,8 @@ func CleanOrphans(ctx context.Context, s *store.Store) {
 		}
 	}
 	removed := 0
+	unlock := backup.MediaWrite()
+	defer unlock()
 	for _, e := range entries {
 		if e.IsDir() || keep[e.Name()] {
 			continue

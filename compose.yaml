@@ -9,6 +9,7 @@ services:
     environment:
       - TZ=America/Los_Angeles
       - CONFIG_PATH=/app/config/config.yaml
+      - OPENCHORE_RESTORE_TOKEN=${OPENCHORE_RESTORE_TOKEN:-}
       # Optional AI and read-aloud audio: both are off unless a base URL is
       # set. Any OpenAI-compatible server works; see docs/ai.md.
       - AI_BASE_URL=${AI_BASE_URL:-}

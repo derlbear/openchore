@@ -106,6 +106,23 @@ func (m *SessionManager) SetTTLs(kiosk, oidc time.Duration) {
 // value when provided, otherwise one persisted in settings (generated on
 // first boot so restarts don't log everyone out).
 func LoadSessionSecret(ctx context.Context, s *store.Store, envValue string) ([]byte, error) {
+	raw, err := loadSessionSecret(ctx, s, envValue)
+	if err != nil {
+		return nil, err
+	}
+	epoch, err := s.GetSetting(ctx, "family_restore_epoch")
+	if err != nil {
+		return nil, err
+	}
+	if epoch == "" {
+		return raw, nil
+	}
+	mac := hmac.New(sha256.New, raw)
+	_, _ = mac.Write([]byte("openchore:restore:" + epoch))
+	return mac.Sum(nil), nil
+}
+
+func loadSessionSecret(ctx context.Context, s *store.Store, envValue string) ([]byte, error) {
 	if envValue != "" {
 		if len(envValue) < 32 {
 			return nil, errors.New("OPENCHORE_SESSION_SECRET must be at least 32 characters")

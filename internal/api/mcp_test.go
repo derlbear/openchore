@@ -596,6 +596,17 @@ func TestMCPRejectsCrossOriginCookie(t *testing.T) {
 // used by some tool or listed here with the reason it isn't.
 func TestMCPCoversAPI(t *testing.T) {
 	notTools := map[string]string{
+		"GET /backup/download":              "confidential archive requires an administrator session",
+		"GET /backup/saved":                 "backup administration requires an administrator session",
+		"GET /backup/saved/{}":              "confidential archive requires an administrator session",
+		"DELETE /backup/saved/{}":           "backup deletion requires an administrator session",
+		"GET /backup/schedule":              "backup administration requires an administrator session",
+		"PUT /backup/schedule":              "backup administration requires an administrator session",
+		"POST /backup/preview":              "archive validation requires an administrator session",
+		"POST /backup/confirm":              "restore requires an administrator session and explicit confirmation",
+		"POST /setup/restore/preview":       "empty installation and setup restore key",
+		"POST /setup/restore/confirm":       "empty installation, setup restore key and explicit confirmation",
+		"GET /backup/status":                "restore status is bound to an opaque operation ID",
 		"POST /admin/import-config/preview": "interactive configuration transfer requires an administrator session",
 		"POST /admin/import-config/confirm": "requires an administrator session and confirmation of an exact preview",
 		// Signing in is a browser flow; the MCP connection uses an API token.

@@ -5,7 +5,8 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-RUN CGO_ENABLED=0 go build -o /openchore cmd/server/main.go
+ARG OPENCHORE_VERSION=development
+RUN CGO_ENABLED=0 go build -ldflags "-X main.applicationVersion=${OPENCHORE_VERSION}" -o /openchore cmd/server/main.go
 # The friend-families coordination server (docs/friends.md): same image, run with
 # `openchore-hub` as the command.
 RUN CGO_ENABLED=0 go build -o /openchore-hub ./cmd/hub

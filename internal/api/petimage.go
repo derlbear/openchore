@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"github.com/liftedkilt/openchore/internal/backup"
 	"image"
 	"image/color"
 	_ "image/gif"  // decode uploaded GIFs
@@ -126,6 +127,8 @@ func savePetImage(pngData []byte) (string, error) {
 		return "", err
 	}
 	id := hex.EncodeToString(b[:])
+	unlock := backup.MediaWrite()
+	defer unlock()
 	if err := os.MkdirAll(petImageDir, 0o750); err != nil {
 		return "", err
 	}
@@ -175,5 +178,7 @@ func validPetImageID(id string) bool {
 }
 
 func removePetImage(id string) {
+	unlock := backup.MediaWrite()
+	defer unlock()
 	_ = os.Remove(filepath.Join(petImageDir, id+".png"))
 }

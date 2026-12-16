@@ -104,6 +104,7 @@ jobs:
         with:
           context: .
           file: Containerfile
+          build-args: OPENCHORE_VERSION=${{ github.sha }}
           push: true
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.meta.outputs.tags }}

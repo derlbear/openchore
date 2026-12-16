@@ -8,13 +8,11 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/liftedkilt/openchore/internal/backup"
 )
 
 const uploadDir = "data/uploads"
-
-func init() {
-	_ = os.MkdirAll(uploadDir, 0750)
-}
 
 func (h *ChoreHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 	// Limit upload size to 10MB
@@ -24,7 +22,7 @@ func (h *ChoreHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	file, header, err := r.FormFile("photo")
+	file, _, err := r.FormFile("photo")
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "no photo provided")
 		return
@@ -39,13 +37,14 @@ func (h *ChoreHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	mimeType := http.DetectContentType(buf[:n])
-	allowedTypes := map[string]bool{
-		"image/jpeg": true,
-		"image/png":  true,
-		"image/gif":  true,
-		"image/webp": true,
+	extensions := map[string]string{
+		"image/jpeg": ".jpg",
+		"image/png":  ".png",
+		"image/gif":  ".gif",
+		"image/webp": ".webp",
 	}
-	if !allowedTypes[mimeType] {
+	ext := extensions[mimeType]
+	if ext == "" {
 		writeError(w, http.StatusBadRequest, "only image files are allowed (JPEG, PNG, GIF, WebP)")
 		return
 	}
@@ -58,13 +57,11 @@ func (h *ChoreHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Generate unique filename
-	ext := filepath.Ext(header.Filename)
-	if ext == "" {
-		ext = ".jpg" // Fallback
-	}
 	filename := fmt.Sprintf("%d_%s%s", time.Now().UnixNano(), "upload", ext)
 	path := filepath.Join(uploadDir, filename)
 
+	unlock := backup.MediaWrite()
+	defer unlock()
 	out, err := os.Create(path)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to save file")
@@ -73,6 +70,8 @@ func (h *ChoreHandler) UploadPhoto(w http.ResponseWriter, r *http.Request) {
 	defer out.Close()
 
 	if _, err := io.Copy(out, file); err != nil {
+		_ = out.Close()
+		_ = os.Remove(path)
 		writeError(w, http.StatusInternalServerError, "failed to save file content")
 		return
 	}

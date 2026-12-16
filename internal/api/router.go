@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/liftedkilt/openchore/internal/backup"
 	"github.com/liftedkilt/openchore/internal/discord"
 	"github.com/liftedkilt/openchore/internal/friends"
 	"github.com/liftedkilt/openchore/internal/mcp"
@@ -15,8 +16,10 @@ import (
 
 // Auth bundles the authentication services the router needs.
 type Auth struct {
-	Sessions *SessionManager
-	OIDC     *OIDCService
+	Sessions        *SessionManager
+	OIDC            *OIDCService
+	Backups         *backup.Service
+	SetupRestoreKey string
 	// Friends is the friend-families service; nil makes one (the caller
 	// that wants its background sync passes its own and starts it).
 	Friends *friends.Service
@@ -24,6 +27,15 @@ type Auth struct {
 
 func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.Mux, *ChoreHandler, *ReportsHandler) {
 	r := chi.NewRouter()
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if auth.Backups != nil && auth.Backups.Pending() && req.URL.Path != "/api/backup/status" {
+				backupError(w, backup.ErrBusy)
+				return
+			}
+			next.ServeHTTP(w, req)
+		})
+	})
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 
@@ -48,6 +60,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 	triggers := NewTriggerHandler(s)
 	tokens := NewTokenHandler(s)
 	setup := NewSetupHandler(s, auth.Sessions)
+	backups := backupHandler{service: auth.Backups, setupKey: auth.SetupRestoreKey}
 	reports := NewReportsHandler(s, dispatcher, discordNotifier, aiSvc)
 	authH := NewAuthHandler(s, auth.Sessions, dispatcher, auth.OIDC)
 	oidcH := auth.OIDC
@@ -95,6 +108,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 
 		// Initial setup (only works when no users exist)
 		r.Post("/setup", setup.Setup)
+		backups.public(r)
 
 		// Authenticated routes (session cookie, session bearer, or API token)
 		r.Group(func(r chi.Router) {
@@ -155,6 +169,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 			// Admin-only routes
 			r.Group(func(r chi.Router) {
 				r.Use(RequireAdmin)
+				backups.routes(r)
 
 				r.Post("/users", users.Create)
 				r.Put("/users/{id}", users.Update)

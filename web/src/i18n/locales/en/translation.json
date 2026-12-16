@@ -1,4 +1,50 @@
 {
+  "backup": {
+    "title": "Backup & restore",
+    "confidential": "Backups contain private family data, photos, and PIN hashes. Keep ZIP files in a secure place.",
+    "download": "Download full backup",
+    "restore": "Restore an existing backup",
+    "file": "Choose a backup ZIP",
+    "setupKey": "Restore key",
+    "setupHelp": "Use the OPENCHORE_RESTORE_TOKEN value configured on this new server.",
+    "preview": "Validate backup",
+    "created": "Created {{date}} · OpenChore {{version}}",
+    "counts": "{{users}} profiles · {{chores}} chores · {{completions}} completions",
+    "schema": "Database schema {{upstream}} · Family Edition {{family}}",
+    "replace": "Restoring replaces the current database and media. OpenChore backs up the current state first. You will need to sign in again.",
+    "confirm": "Confirm restore",
+    "working": "Working…",
+    "restarting": "OpenChore is restoring the backup and restarting…",
+    "automatic": "Automatic backups",
+    "frequency": "Frequency",
+    "frequencies": {
+      "off": "Off",
+      "daily": "Daily",
+      "weekly": "Weekly on Mondays"
+    },
+    "time": "Server time",
+    "retention": "Keep automatic backups for this many days",
+    "save": "Save",
+    "saved": "Backup schedule saved.",
+    "stored": "Stored backups",
+    "empty": "There are no stored backups yet.",
+    "delete": "Delete",
+    "deleteConfirm": "Permanently delete the backup {{name}}?",
+    "errors": {
+      "error": "The backup operation could not be completed.",
+      "limit": "The backup exceeds the allowed size.",
+      "archive": "The backup is damaged or contains unsupported data.",
+      "version": "This backup or database version is incompatible with this server.",
+      "busy": "Another backup or restore operation is in progress.",
+      "preview": "Validate the backup again before confirming the restore.",
+      "not_empty": "Setup can restore a backup only on an empty installation.",
+      "missing": "The backup was not found.",
+      "schedule": "Check the time and retention period.",
+      "setup_key": "The restore key is missing or invalid.",
+      "failed": "Restore failed. The previous installation is available.",
+      "waiting": "The server has not reported a result yet. Wait for the restart and open OpenChore again."
+    }
+  },
   "admin": {
     "activityTab": {
       "empty": "No activity yet",
