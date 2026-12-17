@@ -1,0 +1,13 @@
+.metrics {
+  margin: var(--space-3) 0 0;
+  font-size: .9rem;
+}
+
+.metrics dt {
+  color: var(--ink-muted);
+}
+
+.metrics dd {
+  margin: var(--space-1) 0 0;
+  font-weight: 650;
+}

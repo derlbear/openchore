@@ -8,6 +8,7 @@ import { ProfileSelection } from './pages/ProfileSelection';
 import { Dashboard } from './pages/Dashboard';
 import { AmbientDashboard } from './pages/AmbientDashboard';
 import { useIdleRedirect } from './hooks/useIdleRedirect';
+import { ConnectionNotice } from './components/ConnectionNotice';
 
 // Admin screens live inside a parent's own profile: sign in as a parent and
 // the "Manage" button appears. The server enforces the role on every call;
@@ -91,6 +92,7 @@ export const App: React.FC = () => {
 
   return (
     <React.Suspense fallback={null}>
+      <ConnectionNotice />
       <Routes>
         <Route path="/login" element={<ProfileSelection />} />
         <Route path="/u/:slug" element={<ProfileSelection />} />

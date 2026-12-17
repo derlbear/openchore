@@ -56,6 +56,26 @@
     "undo": "Undo completion",
     "undoConfirm": "Undo this completion and reverse all its points?"
   },
+  "mobileApp": {
+    "title": "OpenChore on your phone",
+    "install": "Install as an app",
+    "instructions": "Open the link in Chrome on your home Wi-Fi. Choose “Add to home screen” from the menu. The app opens to the profile picker.",
+    "httpsHelp": "Installing the app requires an HTTPS address with a certificate your phone trusts. Chrome may offer a shortcut over HTTP.",
+    "showQR": "Show QR code",
+    "hideQR": "Hide QR code",
+    "qrLabel": "QR code for the OpenChore profile picker",
+    "connectionLost": "OpenChore is unavailable. Check your home Wi-Fi connection.",
+    "retry": "Try again",
+    "overview": {
+      "title": "Family overview",
+      "pending": "Pending approvals and confirmations",
+      "backdated": "Chores with a late entry on the selected day",
+      "backup": "Latest saved backup",
+      "loading": "Loading…",
+      "unavailable": "Unavailable",
+      "noBackup": "No backups yet"
+    }
+  },
   "backup": {
     "title": "Backup & restore",
     "confidential": "Backups contain private family data, photos, and PIN hashes. Keep ZIP files in a secure place.",

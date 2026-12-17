@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { RefreshCw, Loader2 } from 'lucide-react';
 import { api } from '../../api';
+import { CONNECTION_RETRIED_EVENT } from '../../connection';
 import type { ChoreCategory, User, ScheduledChore, UserStreakData, PointBalance, PendingCompletion } from '../../types';
 import { Avatar, CategoryHeader, CategoryMark, Icon, catFromCategory } from '../../design';
 import { localDateStr } from '../../utils';
 import { ApprovalList } from './ApprovalList';
+import { HouseholdOverview } from './HouseholdOverview';
 import { IconWell, personColor } from './pickers';
 import ui from './ui.module.css';
 import styles from './KidsStatusTab.module.css';
@@ -82,6 +84,7 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
   const [kids, setKids] = useState<KidStatus[]>([]);
   const [allUsers, setAllUsers] = useState<User[]>([]);
   const [pending, setPending] = useState<PendingCompletion[]>([]);
+  const [approvalTotal, setApprovalTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
@@ -95,14 +98,20 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
     setRefreshing(true);
     setError(null);
     try {
-      const [users, balances, pendingList] = await Promise.all([
+      const [users, balances, pendingResult, jointReviews] = await Promise.all([
         api.users.list(),
         api.points.getAllBalances().catch(() => [] as PointBalance[]),
-        api.chores.listPending().catch(() => [] as PendingCompletion[]),
+        api.chores.listPending().catch(() => null),
+        api.chores.familyReviews().catch(() => null),
       ]);
+      const pendingList = pendingResult ?? [];
+      const total = pendingResult && jointReviews
+        ? pendingList.length + jointReviews.filter(review => review.status === 'waiting' || review.status === 'approval').length
+        : null;
       setAllUsers(users);
       setPending(pendingList);
-      onPendingChange?.(pendingList.length);
+      setApprovalTotal(total);
+      if (total !== null) onPendingChange?.(total);
 
       // Kids first, then parents (who take part too and show up once they
       // have chores of their own).
@@ -216,7 +225,11 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
     }
   };
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    window.addEventListener(CONNECTION_RETRIED_EVENT, load);
+    return () => window.removeEventListener(CONNECTION_RETRIED_EVENT, load);
+  }, [load]);
 
   const toggleExpand = (id: number) => {
     setExpanded(prev => {
@@ -258,6 +271,9 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
       </label>
 
       {error && <p className={ui.msgError} role="alert">{error}</p>}
+      <HouseholdOverview pending={error ? null : approvalTotal}
+        backdated={error || kids.some(kid => kid.loadError) ? null :
+          kids.reduce((total, kid) => total + kid.chores.filter(chore => chore.backdated).length, 0)} />
 
       {pending.length > 0 && (
         <section className={ui.section} aria-labelledby="waiting-for-you">

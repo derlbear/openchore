@@ -38,6 +38,16 @@ Der Export enthält `origin` und die zugehörigen `id`-Felder. Lasse diese Angab
 
 Eine vollständige Exportdatei lässt sich als `config.yaml` beim ersten Start einer leeren Installation verwenden. Richte eine PIN für mindestens ein Administratorprofil oder die gewünschte Anmeldung separat ein. Der Export enthält die Einrichtung. Eine vollständige Wiederherstellung mit Buchungen und Erledigungen benötigt die SQLite-Sicherung sowie die separat gesicherten Medien und Servereinstellungen.
 
+## OpenChore auf einem Android-Handy
+
+Öffne die Verwaltung über die Heimnetzadresse, die auch das Handy erreicht. Unter **Verwaltung → Einstellungen → OpenChore auf dem Handy** findest du einen QR-Code zur Profilauswahl. Scanne ihn mit dem Handy und wähle in Chrome **Zum Startbildschirm hinzufügen**. Das App-Icon und der QR-Code öffnen immer die Profilauswahl. Für den Tablet-Start gelten die vorhandenen Anmeldeeinstellungen.
+
+Für die Installation als App verwende eine feste, im Heimnetz auflösbare HTTPS-Adresse mit einem Zertifikat, dem Android vertraut. Ein lokaler Reverse-Proxy kann HTTPS übernehmen. Beschränke den Zugriff auf das Heimnetz durch die Netz- und Firewall-Konfiguration. Der Workflow benötigt keine Weiterleitung von Internet-Ports. Über HTTP kann Chrome eine Startbildschirm-Verknüpfung anbieten.
+
+Wenn der Heimserver nicht erreichbar ist, zeigt die App einen Hinweis mit **Erneut versuchen**. Erledigungen werden erst nach Bestätigung durch den Server angezeigt. Die Offline-Seite speichert ausschließlich ihren eigenen Text und keine Familiendaten.
+
+Unter **Verwaltung → Kinderübersicht** stehen die offenen Freigaben und Bestätigungen, die Aufgaben mit Nachtrag am angezeigten Tag und die letzte gespeicherte Sicherung zusammen.
+
 ## Erledigungen nachtragen
 
 In der **Wochenansicht** einen vergangenen Tag wählen. Über **Vorherige Woche** ist auch am Montag der Vortag erreichbar. Kinder können standardmäßig Aufgaben vom Vortag nachtragen. Unter **Verwaltung → Einstellungen → Familientablet** stehen deaktiviert, 1, 2, 3 und 7 Kalendertage zur Auswahl. Die Verwaltung kann in der Kinderübersicht über das Aufgabendatum auch ältere Erledigungen korrigieren.

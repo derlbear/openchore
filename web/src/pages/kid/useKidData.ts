@@ -11,6 +11,7 @@ import type {
 import { localDateStr } from '../../utils';
 import { siblingTook } from '../../choreRules';
 import { petUnlockHint, rewardWindowHint } from './rewardAvailability';
+import { CONNECTION_RETRIED_EVENT } from '../../connection';
 
 export interface ToggleResult {
   /** The chore was finished (show the celebration). */
@@ -149,6 +150,12 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
   const refreshAll = useCallback(async () => {
     await Promise.all([reloadChores(), loadExtras()]);
   }, [reloadChores, loadExtras]);
+
+  useEffect(() => {
+    const reload = () => { void refreshAll(); };
+    window.addEventListener(CONNECTION_RETRIED_EVENT, reload);
+    return () => window.removeEventListener(CONNECTION_RETRIED_EVENT, reload);
+  }, [refreshAll]);
 
   const togglingRef = useRef(togglingIds);
   togglingRef.current = togglingIds;

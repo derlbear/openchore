@@ -56,6 +56,26 @@
     "undo": "Erledigung zurücknehmen",
     "undoConfirm": "Diese Erledigung und alle zugehörigen Punktebuchungen zurücknehmen?"
   },
+  "mobileApp": {
+    "title": "OpenChore auf dem Handy",
+    "install": "Als App installieren",
+    "instructions": "Öffne den Link im Heim-WLAN in Chrome. Wähle im Menü „Zum Startbildschirm hinzufügen“. Die App startet bei der Profilauswahl.",
+    "httpsHelp": "Für die App-Installation wird eine HTTPS-Adresse benötigt, deren Zertifikat das Handy akzeptiert. Über HTTP kann Chrome eine Verknüpfung anbieten.",
+    "showQR": "QR-Code anzeigen",
+    "hideQR": "QR-Code ausblenden",
+    "qrLabel": "QR-Code zur OpenChore-Profilauswahl",
+    "connectionLost": "OpenChore ist gerade nicht erreichbar. Prüfe dein Heim-WLAN.",
+    "retry": "Erneut versuchen",
+    "overview": {
+      "title": "Familie im Überblick",
+      "pending": "Offene Freigaben und Bestätigungen",
+      "backdated": "Aufgaben mit Nachtrag am angezeigten Tag",
+      "backup": "Letzte gespeicherte Sicherung",
+      "loading": "Wird geladen …",
+      "unavailable": "Nicht verfügbar",
+      "noBackup": "Noch keine Sicherung"
+    }
+  },
   "backup": {
     "title": "Datensicherung & Wiederherstellung",
     "confidential": "Backups enthalten vertrauliche Familiendaten, Fotos und PIN-Hashes. Bewahre die ZIP-Dateien geschützt auf.",

@@ -1,0 +1,18 @@
+.notice {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: .5rem 1rem;
+  background: #fff3cc;
+  color: #30240e;
+}
+
+.notice button {
+  padding: .35rem .65rem;
+  border: 1px solid currentColor;
+  border-radius: .5rem;
+  background: transparent;
+  color: inherit;
+}

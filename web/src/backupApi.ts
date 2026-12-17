@@ -1,3 +1,5 @@
+import { serverFetch } from './connection';
+
 export type BackupPreview = {
   id: string;
   created_at: string;
@@ -25,7 +27,7 @@ export class BackupError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, { credentials: 'same-origin', cache: 'no-store', ...init });
+  const res = await serverFetch(`/api${path}`, { credentials: 'same-origin', cache: 'no-store', ...init });
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     throw new BackupError(body?.code ?? (res.status === 413 ? 'limit' : 'error'));

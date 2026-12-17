@@ -3,6 +3,7 @@ import type { User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, Sche
 import type { FamilyPreferences } from './FamilyPreferences';
 import type { PetMode, PetPointsAccount } from './types';
 import type { FamilyTaskPlan, FamilyTaskReview, FamilyTaskAction } from './types';
+import { serverFetch } from './connection';
 
 const API_BASE = '/api';
 
@@ -95,7 +96,7 @@ async function authenticatedRequest<T>(path: string, options: RequestInit, skipC
     ...options.headers as Record<string, string>,
   };
 
-  const resp = await fetch(`${API_BASE}${path}`, { ...options, headers, credentials: 'same-origin' });
+  const resp = await serverFetch(`${API_BASE}${path}`, { ...options, headers, credentials: 'same-origin' });
   if (resp.status === 401 && !bearerOverride) {
     window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   }
@@ -112,7 +113,7 @@ async function fetchPublic<T>(path: string, options: RequestInit = {}): Promise<
     'Content-Type': 'application/json',
     ...options.headers as Record<string, string>,
   };
-  const resp = await fetch(`${API_BASE}${path}`, { ...options, headers, credentials: 'same-origin' });
+  const resp = await serverFetch(`${API_BASE}${path}`, { ...options, headers, credentials: 'same-origin' });
   if (!resp.ok) {
     const err = await resp.json().catch(() => ({ error: 'Unknown error' }));
     throw new APIError(err.error || `HTTP error! status: ${resp.status}`, resp.status, err);

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>OpenChore</title>
+    <style>
+      body { color-scheme: light dark; font: 1.125rem system-ui; margin: 0; padding: 2rem; }
+      main { max-width: 24rem; margin: 12vh auto 0; }
+      button { font: inherit; padding: .65rem 1rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>OpenChore</h1>
+      <p id="message">Connect to your home Wi-Fi to open OpenChore.</p>
+      <button id="retry" type="button">Try again</button>
+    </main>
+    <script>
+      const retry = document.getElementById('retry');
+      if (navigator.language.toLowerCase().startsWith('de')) {
+        document.documentElement.lang = 'de';
+        document.getElementById('message').textContent = 'Verbinde dich mit deinem Heim-WLAN, um OpenChore zu öffnen.';
+        retry.textContent = 'Erneut versuchen';
+      }
+      retry.addEventListener('click', () => location.reload());
+    </script>
+  </body>
+</html>

@@ -15,6 +15,8 @@ import {
   dayFraction, findUserBySlug, orderFamily, stripMembers, useFamilyToday, type PersonToday,
 } from './ProfileSelection.data';
 import styles from './ProfileSelection.module.css';
+import { CONNECTION_RETRIED_EVENT } from '../connection';
+import { installMobileApp, useMobileInstall } from '../mobileInstall';
 
 // What the tapped profile needs before it can sign in.
 type Step =
@@ -173,6 +175,7 @@ function GrownUpsDoor({ parents, disabled, onSelect }: GrownUpsDoorProps) {
 
 export const ProfileSelection: React.FC = () => {
   const { t, i18n } = useTranslation();
+  const canInstall = useMobileInstall();
   const [users, setUsers] = useState<User[]>([]);
   const [providers, setProviders] = useState<AuthProvider[]>([]);
   const [pendingUser, setPendingUser] = useState<User | null>(null);
@@ -199,13 +202,18 @@ export const ProfileSelection: React.FC = () => {
   const authErrorProvider = searchParams.get('provider');
 
   useEffect(() => {
-    api.users.list().then(data => {
-      setUsers(data);
-      if (data.length === 0) {
-        navigate('/setup');
-      }
-    }).catch(console.error);
-    api.auth.providers().then(setProviders).catch(() => setProviders([]));
+    let active = true;
+    const load = () => {
+      api.users.list().then(data => {
+        if (!active) return;
+        setUsers(data);
+        if (data.length === 0) navigate('/setup');
+      }).catch(console.error);
+      api.auth.providers().then(data => { if (active) setProviders(data); }).catch(() => {});
+    };
+    load();
+    window.addEventListener(CONNECTION_RETRIED_EVENT, load);
+    return () => { active = false; window.removeEventListener(CONNECTION_RETRIED_EVENT, load); };
   }, [navigate]);
 
   const providerName = useMemo(() => {
@@ -488,6 +496,9 @@ export const ProfileSelection: React.FC = () => {
         )}
 
         <footer className={styles.foot}>
+          {canInstall && <button type="button" className={styles.wall} onClick={() => installMobileApp().catch(() => {})}>
+            {t('mobileApp.install')}
+          </button>}
           {startProvider && (
             <a className={styles.wall} href={api.auth.oidcLoginURL(startProvider.id)}>
               <Icon name="lock" />

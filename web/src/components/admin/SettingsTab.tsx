@@ -7,6 +7,7 @@ import type { Webhook, WebhookDelivery } from '../../types';
 import { Icon } from '../../design';
 import { ExportConfigSection } from './ExportConfigSection';
 import { BackupSection } from './BackupSection';
+import { MobileAppSection } from './MobileAppSection';
 import { FarmPetsSection } from './FarmPetsSection';
 import { FriendFamiliesSection } from './FriendFamiliesSection';
 import { APITokensSection } from './APITokensSection';
@@ -493,6 +494,7 @@ export const SettingsTab: React.FC = () => {
 
           <ExportConfigSection />
           <BackupSection />
+          <MobileAppSection />
         </div>
       </div>
     </div>
