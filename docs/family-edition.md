@@ -1,5 +1,7 @@
 # OpenChore Family Edition
 
+Für Architektur, Migrationen und Testeinstiege siehe [Projektkontext](PROJECT-CONTEXT.md).
+
 ## Einstellungen
 
 - **Verwaltung → Einstellungen → Familientablet.** Kinderprofile werden nach 5 Minuten Inaktivität abgemeldet. Zur Auswahl stehen außerdem deaktiviert, 15, 20 oder 30 Sekunden sowie 1 oder 2 Minuten. Tastatur, Zeiger, Berührungen und Scrollen setzen den Timer zurück. Eingabefelder, laufende Schreibanfragen und Foto-, Zeichen- und PIN-Dialoge halten die Sitzung offen. Die Abmeldung führt zur Profilauswahl. Der manuelle Fertig-Button bleibt verfügbar.
@@ -36,7 +38,7 @@ Der bestätigte Import legt vor den Änderungen eine konsistente SQLite-Sicherun
 
 Der Export enthält `origin` und die zugehörigen `id`-Felder. Lasse diese Angaben beim Überarbeiten eines Exports stehen. Gruppierte Zeitpläne enthalten `ids` in der Reihenfolge Sonntag bis Samstag. Referenzen auf Profile können `assign_to_id` enthalten. Beim ersten Import einer älteren Datei oder aus einer anderen Installation verwendet OpenChore eindeutige Namen, Zeitpläne und Meilensteinschwellen zur Zuordnung. Mehrdeutige Einträge klärst du in der Vorschau. Ältere Dateien mit `settings.pets_enabled`, `settings.family_pet_mode`, `settings.family_pet_achievements` oder `settings.family_tablet_preferences` werden ebenfalls erkannt.
 
-Eine vollständige Exportdatei lässt sich als `config.yaml` beim ersten Start einer leeren Installation verwenden. Richte eine PIN für mindestens ein Administratorprofil oder die gewünschte Anmeldung separat ein. Der Export enthält die Einrichtung. Eine vollständige Wiederherstellung mit Buchungen und Erledigungen benötigt die SQLite-Sicherung sowie die separat gesicherten Medien und Servereinstellungen.
+Eine vollständige Exportdatei lässt sich als `config.yaml` beim ersten Start einer leeren Installation verwenden. Richte eine PIN für mindestens ein Administratorprofil oder die gewünschte Anmeldung separat ein. Der Export enthält die Einrichtung. Für die Wiederherstellung von Buchungen, Erledigungen und lokalen Medien verwende die ZIP-Sicherung und übernimm die Servereinstellungen separat.
 
 ## OpenChore auf einem Android-Handy
 
@@ -78,11 +80,9 @@ Die ZIP-Dateien liegen im Verzeichnis `backups/` neben der Datenbank, mit Docker
 
 ## Daten und Prüfung
 
-Ausgehend von Upstream-Schema 32 werden Family-Edition-Migrationen separat unter `migrations/family/` und in `family_schema_migrations` geführt. Upstream-Migrationen laufen weiterhin zuerst und behalten `schema_migrations`. Fork-Migration 001 legt eine Tabelle für Belohnungslimits und einen Index auf Einlösungen an und hält das Aktivierungsdatum für Serienboni fest. Fork-Migration 002 ergänzt ein unabhängiges Tierpunktebuch und SQLite-Trigger für Gutschriften, Rücknahmen und Erstattungen. Fork-Migration 003 speichert die Herkunft von Konfigurationsexporten und die Zuordnung importierter IDs. Die Migrationen schreiben keine vorhandenen Benutzer, Tiere, Aufgaben, Einlösungen, Erledigungen oder Punktebuchungen um. Ein Test simuliert Upstream-Version 33 nach den Fork-Migrationen und prüft beide Versionsstände. Wenn Upstream die Tabellen für Erledigungen, Einlösungen oder Punktebuchungen ersetzt, muss ein Upgrade-Test die Trigger mitprüfen. Falls die Tabellen neu aufgebaut werden, müssen die Trigger gegebenenfalls in einer neuen Fork-Migration wieder eingerichtet werden.
+Die Family Edition erweitert die Datenbank beim Start additiv. Die [Migrationsübersicht im Projektkontext](PROJECT-CONTEXT.md#6-datenbankmigrationen-und-upgrade) beschreibt die beiden Versionsreihen, die aktuellen Versionen und die Upgrade-Prüfungen.
 
 Eine sofort gültige Erledigung, eine Freigabe und eine Entschuldigung speichern die Änderung, die Serienberechnung und eine gegebenenfalls fällige Serienprämie gemeinsam in einer SQLite-Transaktion. Scheitert die Buchung, kann der Vorgang nach dem Rollback erneut versucht werden. Die App zahlt keinen Meilenstein für einen Tag vor dem Aktivierungsdatum nach. Das Wiederherstellen einer bereits freigegebenen Erledigung aktualisiert die Serie ohne neue Prämie. Eine bereits gebuchte Prämie lässt sich separat in der Aktivität rückgängig machen. Webhooks werden nach dem Commit versendet.
-
-Fork-Migration 005 ergänzt die Nachtragskennzeichnung für neue Erledigungen und gemeinsame Erledigungsvorgänge. Vorhandene Erledigungen behalten ihre Daten und werden beim Upgrade nicht nachträglich gekennzeichnet.
 
 Lokale Prüfungen bleiben auf betroffene Komponenten beschränkt. Unter Windows können die bestehenden Vitest-Suites `tokens.test.ts` und `forms.test.ts` an der Umwandlung von Datei-URLs scheitern. Die bestehende i18n-Suite erwartet Englisch als erkannte Umgebungssprache. Die Playwright-Serverstartbefehle setzen eine POSIX-Shell voraus. Die vollständigen Suites und Image-Builds laufen in GitHub Actions unter Linux.
 

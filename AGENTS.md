@@ -6,3 +6,4 @@
 - Neue Funktionen mit geeigneten automatisierten Tests absichern. Nur isolierte Testdaten und Testdatenbanken verwenden. Produktive Daten niemals verändern.
 - Veröffentlichte Migrationen niemals ändern. Änderungen additiv gestalten und die Migrationsnummern der Family Edition unabhängig von Upstream verwalten.
 - Keine persönlichen Daten oder Zugangsdaten im Repository speichern.
+- Bei jeder funktionalen oder architektonischen Änderung der Family Edition prüfen, ob [docs/PROJECT-CONTEXT.md](docs/PROJECT-CONTEXT.md) und [docs/family-edition.md](docs/family-edition.md) aktualisiert werden müssen. Veraltete Aussagen an ihrer Stelle ersetzen. Der Projektkontext beschreibt den aktuellen technischen Stand. Chronologische Änderungseinträge gehören in die Git-Historie.
