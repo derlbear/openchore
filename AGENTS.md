@@ -1,5 +1,9 @@
 # OpenChore Family Edition
 
+- Entwicklungsänderungen ausschließlich auf `family-edition` vornehmen und nur auf `origin/family-edition` pushen. Keine Pushes auf `main` oder zum Remote `upstream`.
+- Pull Requests zum Originalprojekt nur auf ausdrückliche Aufforderung erstellen.
+- Docker-Images ausschließlich unter `ghcr.io/derlbear/openchore` veröffentlichen.
+
 - Lokale Tests auf das notwendige Minimum reduzieren. Nur gezielte, schnelle Tests für unmittelbar geänderte Komponenten ausführen.
 - Keine vollständigen Playwright-, Go- oder Vitest-Suiten und keine Docker-Builds lokal ausführen. Aufwendige Prüfungen und vollständige Builds übernimmt GitHub Actions.
 - Keine unnötigen EXE-Dateien oder temporären Build-Artefakte erzeugen. Windows-spezifische Testprobleme dokumentieren, statt aufwendige lokale Workarounds zu entwickeln.

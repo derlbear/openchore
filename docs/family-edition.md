@@ -88,7 +88,7 @@ Lokale Prüfungen bleiben auf betroffene Komponenten beschränkt. Unter Windows 
 
 ## Erste Testinstallation
 
-Die Image-Jobs veröffentlichen API und Web nach erfolgreichen Go-, Vitest- und Playwright-Läufen. Für einen reproduzierbaren Test beide Images aus `ghcr.io/derlbear/openchore/api` und `ghcr.io/derlbear/openchore/web` mit demselben `sha-<vollständiger Commit-Hash>` wählen. Die Basis-Compose-Datei verweist weiterhin auf die Original-Images.
+Der [Family-Edition-Workflow](../.github/workflows/build-family-edition.yml) veröffentlicht API und Web nach erfolgreichen Go-, Vitest- und Playwright-Läufen. Für einen reproduzierbaren Test beide Images aus `ghcr.io/derlbear/openchore/api` und `ghcr.io/derlbear/openchore/web` mit demselben `sha-<vollständiger Commit-Hash>` wählen. Die Basis-Compose-Datei verweist weiterhin auf die Original-Images.
 
 Die Testinstanz in einem getrennten Debian-LXC oder auf einem anderen Docker-Host mit eigenem `/data` betreiben. Für den Upgrade-Test eine konsistente Kopie der Schema-32-Datenbank sowie der benötigten Medien aus einer Sicherung einsetzen. Vor und nach dem Start Benutzer, Aufgaben, Erledigungen, Punktesalden, Belohnungen und Einlösungen vergleichen. Ein vorhandenes Sitzungsgeheimnis oder eine OIDC-Konfiguration gehören in die private Testumgebung. Bei einer Rückkehr zu den alten Images auch den gesicherten Datenstand dieser Version wiederherstellen.
 

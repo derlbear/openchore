@@ -18,7 +18,7 @@ Das Originalprojekt `liftedkilt/openchore` ist als `upstream` vorgesehen, der Fo
 | HTTP und Anmeldung | [Router](../internal/api/router.go), [Middleware](../internal/api/middleware.go) und [Sitzungen](../internal/api/session.go). Go 1.26, chi und serverseitig geprüfte Sitzungen mit HttpOnly-Cookie. |
 | Daten und Fachlogik | [Store](../internal/store/store.go), [Aufgabenzeiträume](../internal/store/family_tasks.go), [Serien](../internal/store/streaks.go) und [Hintergrunddienste](../internal/webhook/). Der Server verwendet SQLite über `database/sql` und `modernc.org/sqlite` mit WAL und einer Datenbankverbindung. |
 | Web | [App und Routen](../web/src/App.tsx), [Kinderansichten](../web/src/pages/kid/), [Verwaltung](../web/src/components/admin/), [Designs](../web/src/design/) und [Übersetzungen](../web/src/i18n/locales/). React, TypeScript, Vite, CSS Modules und i18next. |
-| Betrieb | [Compose](../compose.yaml), [Nginx](../web/nginx.conf), [GitHub Actions](../.github/workflows/build.yml). Nginx liefert die statische Oberfläche aus und leitet API-, Foto- und Audioanfragen an den Go-Dienst weiter. |
+| Betrieb | [Compose](../compose.yaml), [Nginx](../web/nginx.conf), [GitHub Actions](../.github/workflows/build-family-edition.yml). Nginx liefert die statische Oberfläche aus und leitet API-, Foto- und Audioanfragen an den Go-Dienst weiter. |
 
 Der separate [Freundeshaushalt-Hub](../cmd/hub/) wird mit dem API-Image gebaut. Er gehört zu den optionalen Integrationen und ist für die Nutzung im eigenen Haushalt entbehrlich.
 
@@ -106,7 +106,9 @@ MCP unter `/api/mcp` verwendet dieselben API-Validierungen und Berechtigungen. [
 
 ## 12. Docker-Builds und GitHub Actions
 
-[build.yml](../.github/workflows/build.yml) prüft Pushes auf `family-edition`, Pull Requests für die konfigurierten Zielbranches und manuelle Läufe. Nach den Go-, Vitest- und Playwright-Jobs veröffentlichen `build-api` und `build-web` nur bei Push oder manuellem Start auf `derlbear/openchore:family-edition`. Beide haben ein Zeitlimit von 20 Minuten. Die Images `ghcr.io/derlbear/openchore/api` und `ghcr.io/derlbear/openchore/web` erhalten einen langen `sha-…`-Tag und den veränderlichen Tag `family-edition`.
+[build-family-edition.yml](../.github/workflows/build-family-edition.yml) prüft Pushes auf `family-edition` und Pull Requests für die konfigurierten Zielbranches. Nach den Go-, Vitest- und Playwright-Jobs veröffentlichen `build-api` und `build-web` nur bei Push oder manuellem Start auf `derlbear/openchore:family-edition`. Beide haben ein Zeitlimit von 20 Minuten. Die Images `ghcr.io/derlbear/openchore/api` und `ghcr.io/derlbear/openchore/web` erhalten einen langen `sha-…`-Tag und den veränderlichen Tag `family-edition`.
+
+Der Fork verwendet derzeit `main` als Standardbranch. Der manuelle Start des Family-Workflows in GitHub setzt voraus, dass die Workflow-Datei auf dem Standardbranch verfügbar ist. Die Deaktivierung des alten Workflows auf `main` ist noch offen. Für Entwicklungs- und Veröffentlichungsregeln gilt [AGENTS.md](../AGENTS.md).
 
 - [Web-Containerfile](../web/Containerfile) führt Node 22 und Vite auf `$BUILDPLATFORM` aus. Die statischen Dateien werden in Nginx-Zielimages für AMD64 und ARM64 kopiert. Der Web-Job benötigt keinen QEMU-Schritt.
 - [API-Containerfile](../Containerfile) baut Server und Hub mit `CGO_ENABLED=0`. ARM64 läuft im Workflow weiterhin über QEMU. Eine native Go-Cross-Kompilierung über `TARGETOS` und `TARGETARCH` ist aktuell nicht eingerichtet.
