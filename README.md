@@ -1,25 +1,39 @@
 <div align="center">
 
-# OpenChore
+# OpenChore Family Edition
 
-**The chore chart your kids actually check.**
+**Aufgaben, Punkte und Belohnungen fürs Familientablet und Android im Heimnetz.**
 
-A self-hosted family chore tracker for the kitchen wall. Kids earn points,
-keep streaks and spend points in a rewards store. Parents set the rules once
-and stop nagging.
-
-[![Release](https://img.shields.io/github/v/release/liftedkilt/openchore)](https://github.com/liftedkilt/openchore/releases)
-[![Build](https://github.com/liftedkilt/openchore/actions/workflows/build.yml/badge.svg)](https://github.com/liftedkilt/openchore/actions/workflows/build.yml)
+[![Family Edition Build](https://github.com/derlbear/openchore/actions/workflows/build.yml/badge.svg?branch=family-edition)](https://github.com/derlbear/openchore/actions/workflows/build.yml?query=branch%3Afamily-edition)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[**Website**](https://liftedkilt.github.io/openchore/) ·
-[**Quick start**](#quick-start) ·
-[**Screenshots**](#a-look-around) ·
-[**Docs**](#documentation)
-
-<img src="docs/screenshots/ambient-dashboard.png" alt="OpenChore wall display: three kids' days side by side, each in their own skin, with the family's progress below" width="100%">
+[**Family-Edition-Branch**](https://github.com/derlbear/openchore/tree/family-edition) ·
+[**Anleitung**](https://github.com/derlbear/openchore/blob/family-edition/docs/family-edition.md) ·
+[**Projektkontext**](https://github.com/derlbear/openchore/blob/family-edition/docs/PROJECT-CONTEXT.md) ·
+[**Originalprojekt**](https://github.com/liftedkilt/openchore)
 
 </div>
+
+## Was die Family Edition ergänzt
+
+Die Family Edition baut auf [OpenChore von liftedkilt](https://github.com/liftedkilt/openchore) auf. Ihre Erweiterungen liegen auf dem Branch [`family-edition`](https://github.com/derlbear/openchore/tree/family-edition).
+
+| Bereich | Erweiterungen im Fork |
+| --- | --- |
+| Tablet und Android | **Fertig** führt zur Profilauswahl zurück, auch bei Profilen ohne PIN. Dazu kommen ein einstellbarer Inaktivitätstimer, ein globaler Hell-/Dunkelmodus und eine installierbare Web-App mit QR-Code und Profilauswahl beim Start. |
+| Flexible und gemeinsame Aufgaben | Aufgaben lassen sich innerhalb eines Zeitraums auch mehrmals erledigen. Bei Gemeinschaftsaufgaben bestätigen Beteiligte ihre Mitarbeit und erhalten ihre eigenen Punkte. |
+| Nachträge und Serien | Kinder können standardmäßig Aufgaben vom Vortag nachtragen. Eltern können ältere Erledigungen korrigieren. Erreichte Serienmeilensteine werden automatisch gutgeschrieben. |
+| Bauernhof und Belohnungen | Der Bauernhof unterstützt klassische Punkte, getrennte Tierpunkte oder einen Fortschrittsmodus. Belohnungen lassen sich auf Wochentage sowie Tages- und Wochenlimits begrenzen. |
+| Konfiguration und Sicherung | YAML-Import mit Vorschau und Export. Manuelle und automatische ZIP-Sicherungen mit Datenbank und lokalen Medien. Auf einer leeren Installation lässt sich ein Backup direkt im Einrichtungsassistenten wiederherstellen. |
+| Elternübersicht | Offene Freigaben, Nachträge zum gewählten Tag und die letzte gespeicherte Sicherung an einer Stelle. |
+
+Für eine Family-Edition-Installation verwende die Fork-Images `ghcr.io/derlbear/openchore/api` und `ghcr.io/derlbear/openchore/web` für AMD64 oder ARM64. Die [Anleitung zur Testinstallation](https://github.com/derlbear/openchore/blob/family-edition/docs/family-edition.md#erste-testinstallation) erklärt Image-Tags und die Übernahme bestehender Daten.
+
+## Das Originalprojekt im Überblick
+
+[Upstream-Website](https://liftedkilt.github.io/openchore/) · [Upstream-Schnellstart](#quick-start) · [Screenshots](#a-look-around) · [Upstream-Dokumentation](#documentation)
+
+<img src="docs/screenshots/ambient-dashboard.png" alt="OpenChore wall display: three kids' days side by side, each in their own skin, with the family's progress below" width="100%">
 
 ## Why families use it
 
