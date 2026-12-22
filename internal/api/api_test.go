@@ -44,10 +44,26 @@ func setupTest(t *testing.T) *testEnv {
 
 func setupTestDSN(t *testing.T, dsn string) *testEnv {
 	t.Helper()
+	db := openMigratedTestDB(t, dsn)
+	s := store.New(db)
+	d := webhook.NewDispatcher(s)
+	sessions := api.NewSessionManager(testSessionSecret)
+	oidcSvc := api.NewOIDCService(s, sessions, d, nil)
+	fSvc := friends.New(s)
+	router, chores, reports := api.NewRouter(s, d, api.Auth{Sessions: sessions, OIDC: oidcSvc, Friends: fSvc})
+	server := httptest.NewServer(router)
+	t.Cleanup(server.Close)
+
+	return &testEnv{server: server, db: db, store: s, chores: chores, reports: reports, friends: fSvc}
+}
+
+func openMigratedTestDB(t *testing.T, dsn string) *sql.DB {
+	t.Helper()
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		t.Fatalf("failed to open db: %v", err)
 	}
+	t.Cleanup(func() { db.Close() })
 	db.SetMaxOpenConns(1)
 
 	driver, err := msqlite.WithInstance(db, &msqlite.Config{})
@@ -69,20 +85,7 @@ func setupTestDSN(t *testing.T, dsn string) *testEnv {
 		t.Fatal(err)
 	}
 
-	s := store.New(db)
-	d := webhook.NewDispatcher(s)
-	sessions := api.NewSessionManager(testSessionSecret)
-	oidcSvc := api.NewOIDCService(s, sessions, d, nil)
-	fSvc := friends.New(s)
-	router, chores, reports := api.NewRouter(s, d, api.Auth{Sessions: sessions, OIDC: oidcSvc, Friends: fSvc})
-	server := httptest.NewServer(router)
-
-	t.Cleanup(func() {
-		server.Close()
-		db.Close()
-	})
-
-	return &testEnv{server: server, db: db, store: s, chores: chores, reports: reports, friends: fSvc}
+	return db
 }
 
 func (e *testEnv) request(t *testing.T, method, path string, body any, headers map[string]string) *http.Response {

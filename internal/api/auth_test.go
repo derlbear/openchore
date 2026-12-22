@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
-	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -19,15 +18,11 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 	"github.com/coreos/go-oidc/v3/oidc/oidctest"
-	"github.com/golang-migrate/migrate/v4"
-	msqlite "github.com/golang-migrate/migrate/v4/database/sqlite"
-	"github.com/golang-migrate/migrate/v4/source/iofs"
 
 	"github.com/liftedkilt/openchore/internal/api"
 	"github.com/liftedkilt/openchore/internal/config"
 	"github.com/liftedkilt/openchore/internal/store"
 	"github.com/liftedkilt/openchore/internal/webhook"
-	"github.com/liftedkilt/openchore/migrations"
 )
 
 func hasSessionCookie(resp *http.Response) bool {
@@ -501,27 +496,7 @@ func setupTestWithAuth(t *testing.T, prompt string, extra func(*config.AuthConfi
 	t.Helper()
 	idp := newFakeIdP(t)
 
-	db, err := sql.Open("sqlite", ":memory:?_foreign_keys=on&_busy_timeout=5000")
-	if err != nil {
-		t.Fatal(err)
-	}
-	db.SetMaxOpenConns(1)
-	driver, err := msqlite.WithInstance(db, &msqlite.Config{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	source, err := iofs.New(migrations.FS, ".")
-	if err != nil {
-		t.Fatal(err)
-	}
-	m, err := migrate.NewWithInstance("iofs", source, "sqlite", driver)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
-		t.Fatal(err)
-	}
-
+	db := openMigratedTestDB(t, ":memory:?_foreign_keys=on&_busy_timeout=5000")
 	s := store.New(db)
 	d := webhook.NewDispatcher(s)
 	sessions := api.NewSessionManager(testSessionSecret)
@@ -540,10 +515,7 @@ func setupTestWithAuth(t *testing.T, prompt string, extra func(*config.AuthConfi
 	oidcSvc := api.NewOIDCService(s, sessions, d, authCfg)
 	router, chores, _ := api.NewRouter(s, d, api.Auth{Sessions: sessions, OIDC: oidcSvc})
 	server := httptest.NewServer(router)
-	t.Cleanup(func() {
-		server.Close()
-		db.Close()
-	})
+	t.Cleanup(server.Close)
 	return &testEnv{server: server, db: db, store: s, chores: chores}, idp
 }
 
