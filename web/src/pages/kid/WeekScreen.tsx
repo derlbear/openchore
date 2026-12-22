@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '../../design';
@@ -55,7 +55,6 @@ function DayMark({ kind, pct }: { kind: DayKind; pct: number }) {
 interface WeekProps {
   user: User;
   data: KidData;
-  topBar: React.ReactNode;
   viewOf: (c: ScheduledChore) => ChoreView;
   tts: boolean;
   onToggle: (c: ScheduledChore, view: ChoreView) => void;
@@ -65,26 +64,38 @@ interface WeekProps {
   onOwnTasks?: (date?: string) => void;
 }
 
-export function WeekScreen({ user, data, topBar, viewOf, tts, onToggle, onPhoto, onSpeak, onOwnTasks }: WeekProps) {
+export function WeekScreen({ user, data, viewOf, tts, onToggle, onPhoto, onSpeak, onOwnTasks }: WeekProps) {
   const { t, i18n } = useTranslation();
   const [selected, setSelected] = useState(data.today);
-  const dates = weekDates(data.today);
+  const dates = weekDates(data.week);
+  const previous = new Date(`${dates[0]}T12:00:00`);
+  previous.setDate(previous.getDate() - 1);
+  const next = new Date(`${dates[6]}T12:00:00`);
+  next.setDate(next.getDate() + 1);
+  const moveWeek = (date: string) => {
+    data.selectWeek(date === data.today ? null : date);
+    setSelected(date);
+  };
   const all = data.weekChores ?? [];
   const streak = data.streak;
   const lang = i18n.language;
-  const day = dates.includes(selected) ? selected : data.today;
+  const day = dates.includes(selected) ? selected : data.week;
   const dayChores = all.filter(c => c.date === day);
   const dayLabel = new Date(`${day}T00:00:00`).toLocaleDateString(lang, { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
     <div className={s.week}>
-      {topBar}
       <h1 className={s.screenTitle}>{t('kid.week.title')}</h1>
+      <div>
+        <button type="button" className={s.linkBtn} onClick={() => moveWeek(localDateStr(previous))}>{t('kid.week.previous')}</button>
+        <button type="button" className={s.linkBtn} onClick={() => moveWeek(localDateStr(next))}
+          disabled={localDateStr(next) > data.today}>{t('kid.week.next')}</button>
+      </div>
 
       <div className={s.strip} role="group" aria-label={t('kid.week.days')}>
         {dates.map(date => {
           const d = new Date(`${date}T00:00:00`);
-          const list = all.filter(c => c.date === date);
+          const list = all.filter(c => c.date === date && (!c.family_task?.flexible || date === c.family_task.end));
           const done = list.filter(isDone).length;
           const total = list.length;
           const isToday = date === data.today;

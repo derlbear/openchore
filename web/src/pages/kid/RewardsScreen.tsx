@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
 import { Icon, resolveChoreIcon } from '../../design';
@@ -14,6 +14,8 @@ import { ReactingAnimal, reactionLine, type ReactionEvent } from './farm/PetReac
 import { Sheet } from './Sheet';
 import { needsPick, petRewardOwned } from './farm/petLook';
 import { PetRewardThumb } from './farm/PetRewardThumb';
+import { petUnlockHint, rewardBalance, rewardName, rewardWindowHint } from './rewardAvailability';
+import { PetPointsBadge, RewardPrice } from './PetPoints';
 import fs from './farm/petSheet.module.css';
 import s from './kid.module.css';
 
@@ -25,13 +27,12 @@ const rewardIcon = (icon?: string) => {
 interface RewardsProps {
   user: User;
   data: KidData;
-  topBar: React.ReactNode;
   onRedeemed: () => void;
   /** Open the family farm (adopt / care). */
   onFarm?: () => void;
 }
 
-export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: RewardsProps) {
+export function RewardsScreen({ user, data, onRedeemed, onFarm }: RewardsProps) {
   const { t, i18n } = useTranslation();
   const balance = data.points?.balance ?? 0;
   const committed = data.points?.committed ?? 0;
@@ -60,14 +61,17 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
   };
 
   const renderReward = (reward: Reward, petBlocked = false) => {
-    const commitment = data.commitmentFor(reward.id);
+    const commitment = reward.uses_pet_points ? null : data.commitmentFor(reward.id);
     const committedTo = !!commitment;
-    const shared = reward.shareable;
+    const shared = reward.shareable && !reward.uses_pet_points;
     const target = commitment?.pool ? commitment.pool.target_cost : (commitment?.target_cost ?? reward.effective_cost);
     const saved = commitment?.pool ? commitment.pool.amount_saved : (commitment?.amount_saved ?? 0);
     const funded = committedTo && saved >= target;
-    const canAfford = !shared && balance >= reward.effective_cost;
+    const available = rewardBalance(reward, balance, data.petPoints?.balance);
+    const canAfford = !shared && available != null && available >= reward.effective_cost;
     const outOfStock = reward.stock != null && reward.stock <= 0;
+    const opens = rewardWindowHint(reward, i18n.language, t);
+    const locked = petUnlockHint(reward.pet_unlock, t);
     const redeeming = data.redeemingId === reward.id;
     const redeemed = data.redeemedId === reward.id;
     const savingToward = data.savingTowardId === reward.id;
@@ -76,14 +80,17 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
     const showSaveToward = reward.pet_action ? false : shared
       ? !committedTo && !outOfStock
       : !committedTo && !hasPersonalGoal && reward.effective_cost > balance && !outOfStock;
-    const redeemEnabled = !petBlocked && (shared ? funded : committedTo ? funded : canAfford);
+    const redeemEnabled = !opens && !locked && !petBlocked && (shared ? funded : committedTo ? funded : canAfford);
     const label = redeemed ? t('kid.rewards.redeemed')
       : redeeming ? t('kid.rewards.redeeming')
       : outOfStock ? t('kid.rewards.gone')
+      : opens ? t('rewardLimits.wait')
+      : locked ? t('petAchievements.locked')
     : petBlocked ? t('kid.farm.notNow')
       : committedTo ? (funded ? t('kid.rewards.redeem') : t('kid.rewards.progress', { saved, target }))
       : canAfford ? t('kid.rewards.redeem')
       : shared ? t('kid.rewards.familyGoal')
+      : reward.uses_pet_points ? t('petPoints.insufficient')
       : t('kid.rewards.more', { count: reward.effective_cost - balance });
     const ready = redeemEnabled && !outOfStock;
 
@@ -94,13 +101,15 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
           : <span className={s.well}><Icon name={rewardIcon(reward.icon)} /></span>}
         <div className={s.rewardText}>
           <h3 className={s.rewardName}>
-            {reward.name}
+            {rewardName(reward, t)}
             {shared && <span className={s.tag}><Icon name="people" />{t('kid.rewards.familyTag')}</span>}
             {committedTo && !shared && <span className={s.tag}>{t('kid.rewards.goalTag')}</span>}
           </h3>
           {reward.description && <p className={s.rewardDesc}>{reward.description}</p>}
+          {opens && <p className={s.rewardDesc}>{opens}</p>}
+          {locked && <p className={s.rewardDesc}>{locked}</p>}
           <p className={s.rewardMeta}>
-            <span className={s.cost}><Icon name="star" fill />{t('kid.rewards.cost', { count: reward.effective_cost })}</span>
+            <span className={s.cost}>{!reward.pet_unlock && !reward.uses_pet_points && <Icon name="star" fill />}<RewardPrice reward={reward} /></span>
             {reward.stock != null && <span>{t('kid.rewards.stock', { count: reward.stock })}</span>}
           </p>
         </div>
@@ -133,7 +142,6 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
   return (
     <div className={s.rewards}>
       <div className={s.rewardsSide}>
-        {topBar}
         <h1 className={s.screenTitle}>{t('kid.rewards.title')}</h1>
         <div className={s.balance}>
           <span className={s.balanceNum}>
@@ -157,6 +165,8 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
                 transactions={data.points?.transactions ?? []}
                 busy={data.busyGoals.has(c.id)}
                 redeeming={data.redeemingId === c.reward_id}
+                paused={petRewards.some(r => r.id === c.reward_id && r.uses_pet_points)}
+                redeemBlocked={rewardWindowHint(rewards?.find(r => r.id === c.reward_id) ?? {}, i18n.language, t)}
                 onRedeem={() => {
                   const r = rewards?.find(x => x.id === c.reward_id);
                   if (r) redeem(r);
@@ -208,7 +218,9 @@ export function RewardsScreen({ user, data, topBar, onRedeemed, onFarm }: Reward
                 <li key={r.id} className={s.historyItem}>
                   <span className={s.wellSm}><Icon name={rewardIcon(r.reward_icon)} /></span>
                   <span className={s.historyName}>{r.reward_name}</span>
-                  <span className={s.historyCost}>{t('kid.rewards.spent', { count: r.points_spent })}</span>
+                  <span className={s.historyCost}>{r.pet_points_spent
+                    ? data.petPoints && <PetPointsBadge amount={-r.pet_points_spent} compact />
+                    : t('kid.rewards.spent', { count: r.points_spent })}</span>
                   <time className={s.historyDate} dateTime={r.created_at}>
                     {new Date(r.created_at).toLocaleDateString(i18n.language, { month: 'short', day: 'numeric' })}
                   </time>

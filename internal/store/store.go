@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -33,6 +34,11 @@ func boolToInt(b bool) int {
 
 func New(db *sql.DB) *Store {
 	return &Store{db: db}
+}
+
+// ConfigConnection reserves the SQLite connection for configuration snapshots and imports.
+func (s *Store) ConfigConnection(ctx context.Context) (*sql.Conn, error) {
+	return s.db.Conn(ctx)
 }
 
 // --- Users ---
@@ -478,13 +484,15 @@ func (s *Store) ScheduleExistsForDate(ctx context.Context, choreID, userID int64
 const scheduleColumns = `id, chore_id, assigned_to, assignment_type, fcfs_group_id, day_of_week, specific_date, available_at, points_multiplier, start_date, end_date, recurrence_interval, recurrence_start, due_by, expiry_penalty, expiry_penalty_value, created_at`
 
 func (s *Store) ListSchedulesForChore(ctx context.Context, choreID int64) ([]model.ChoreSchedule, error) {
-	return s.querySchedules(ctx, `SELECT `+scheduleColumns+` FROM chore_schedules WHERE chore_id = ? ORDER BY id`, choreID)
+	return s.querySchedules(ctx, `SELECT `+scheduleColumns+` FROM chore_schedules WHERE chore_id = ? AND id NOT IN
+		(SELECT schedule_id FROM family_task_members) ORDER BY id`, choreID)
 }
 
 // ListAllSchedules returns every chore schedule, for overviews such as who
 // each chore is assigned to.
 func (s *Store) ListAllSchedules(ctx context.Context) ([]model.ChoreSchedule, error) {
-	return s.querySchedules(ctx, `SELECT `+scheduleColumns+` FROM chore_schedules ORDER BY chore_id, id`)
+	return s.querySchedules(ctx, `SELECT `+scheduleColumns+` FROM chore_schedules WHERE id NOT IN
+		(SELECT schedule_id FROM family_task_members) ORDER BY chore_id, id`)
 }
 
 func (s *Store) querySchedules(ctx context.Context, query string, args ...any) ([]model.ChoreSchedule, error) {
@@ -506,8 +514,16 @@ func (s *Store) querySchedules(ctx context.Context, query string, args ...any) (
 
 // GetScheduledChoresForUser returns all chores for a user on the given dates, with completion status.
 func (s *Store) GetScheduledChoresForUser(ctx context.Context, userID int64, dates []string, now time.Time) ([]model.ScheduledChore, error) {
+	return scheduledChoresForUser(ctx, s.db, userID, dates, now)
+}
+
+func scheduledChoresForUser(ctx context.Context, q FamilyTaskDB, userID int64, dates []string, now time.Time) ([]model.ScheduledChore, error) {
 	if len(dates) == 0 {
 		return nil, nil
+	}
+	vacation, err := readVacation(ctx, q)
+	if err != nil {
+		return nil, err
 	}
 
 	query := `
@@ -515,7 +531,7 @@ func (s *Store) GetScheduledChoresForUser(ctx context.Context, userID int64, dat
 			cs.id, c.id, c.title, c.description, c.category, c.icon, c.points_value, c.missed_penalty_value, c.estimated_minutes, c.requires_approval, c.requires_photo, c.photo_source, c.auto_complete,
 			cs.assignment_type, cs.available_at, cs.due_by, cs.expiry_penalty, cs.expiry_penalty_value,
 			cs.day_of_week, cs.specific_date,
-			cc.id, cc.completed_at, cc.photo_url, cc.status, cc.ai_feedback,
+			cc.id, cc.completed_at, cc.photo_url, cc.status, cc.ai_feedback, COALESCE(cc.family_backdated,0),
 			c.tts_audio_url,
 			(SELECT u2.name FROM chore_completions cc2
 			 JOIN chore_schedules cs2 ON cs2.id = cc2.chore_schedule_id
@@ -565,7 +581,7 @@ func (s *Store) GetScheduledChoresForUser(ctx context.Context, userID int64, dat
 			return nil, fmt.Errorf("invalid date %s: %w", dateStr, err)
 		}
 		dow := int(t.Weekday())
-		rows, err := s.db.QueryContext(ctx, query, dateStr, dateStr, userID, dow, dateStr, dateStr, dateStr, dateStr, dateStr)
+		rows, err := q.QueryContext(ctx, query, dateStr, dateStr, userID, dow, dateStr, dateStr, dateStr, dateStr, dateStr)
 		if err != nil {
 			return nil, err
 		}
@@ -584,7 +600,7 @@ func (s *Store) GetScheduledChoresForUser(ctx context.Context, userID int64, dat
 				&sc.PointsValue, &sc.MissedPenaltyValue, &sc.EstimatedMinutes, &reqApp, &reqPho, &sc.PhotoSource, &sc.AutoComplete, &sc.AssignmentType, &sc.AvailableAt, &sc.DueBy,
 				&sc.ExpiryPenalty, &sc.ExpiryPenaltyValue,
 				&dayOfWeek, &specificDate,
-				&compID, &completedAt, &photoURL, &compStatus, &aiFeedback,
+				&compID, &completedAt, &photoURL, &compStatus, &aiFeedback, &sc.Backdated,
 				&sc.TTSAudioURL, &siblingName); err != nil {
 				rows.Close()
 				return nil, err
@@ -629,7 +645,9 @@ func (s *Store) GetScheduledChoresForUser(ctx context.Context, userID int64, dat
 					sc.Expired = true
 				}
 			}
-			results = append(results, sc)
+			if vacation.Active(sc.ChoreID, dateStr) {
+				results = append(results, sc)
+			}
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
@@ -637,7 +655,11 @@ func (s *Store) GetScheduledChoresForUser(ctx context.Context, userID int64, dat
 		}
 	}
 
-	return results, nil
+	projected, err := projectFamilyTasks(ctx, q, userID, dates, now, vacation)
+	if err != nil {
+		return nil, err
+	}
+	return append(results, projected...), nil
 }
 
 // --- Completions ---
@@ -655,7 +677,7 @@ func (s *Store) CompleteChore(ctx context.Context, cc *model.ChoreCompletion) er
 }
 
 // CompleteChoreAndCreditPoints atomically inserts a chore completion and, if immediately approved,
-// credits chore points (or records an expiry penalty) in a single database transaction.
+// credits chore points, any streak milestone and any expiry penalty in a single transaction.
 // If any database operation fails, the entire transaction is rolled back so no partial state is left.
 func (s *Store) CompleteChoreAndCreditPoints(ctx context.Context, cc *model.ChoreCompletion, pts int, expiryPenalty int) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -663,17 +685,38 @@ func (s *Store) CompleteChoreAndCreditPoints(ctx context.Context, cc *model.Chor
 		return err
 	}
 	defer tx.Rollback()
+	if err := checkVacationCompletion(ctx, tx, cc.ChoreScheduleID, cc.CompletionDate); err != nil {
+		return err
+	}
+	var taken bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (
+		SELECT 1 FROM chore_completions cc JOIN chore_schedules cs ON cs.id = cc.chore_schedule_id
+		JOIN chore_schedules target ON target.id = ?
+		WHERE cc.completion_date = ? AND cc.uncompleted_at IS NULL AND cc.status IN ('approved','pending')
+		AND (cs.id = target.id OR (target.assignment_type = 'fcfs' AND cs.fcfs_group_id = target.fcfs_group_id))
+	)`, cc.ChoreScheduleID, cc.CompletionDate).Scan(&taken); err != nil {
+		return err
+	}
+	if taken {
+		return ErrChoreAlreadyCompleted
+	}
 
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO chore_completions (chore_schedule_id, completed_by, status, photo_url, completion_date, ai_feedback, ai_confidence, approved_by, approved_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		cc.ChoreScheduleID, cc.CompletedBy, cc.Status, cc.PhotoURL, cc.CompletionDate, cc.AIFeedback, cc.AIConfidence, cc.ApprovedBy, cc.ApprovedAt)
+		`INSERT INTO chore_completions (chore_schedule_id, completed_by, status, photo_url, completion_date, ai_feedback, ai_confidence, approved_by, approved_at, family_backdated)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		cc.ChoreScheduleID, cc.CompletedBy, cc.Status, cc.PhotoURL, cc.CompletionDate, cc.AIFeedback, cc.AIConfidence, cc.ApprovedBy, cc.ApprovedAt, cc.Backdated)
 	if err != nil {
 		return err
 	}
 	cc.ID, _ = res.LastInsertId()
 
 	if cc.Status == model.StatusApproved {
+		if cc.Backdated {
+			pts, err = backdatedPoints(ctx, tx, cc.ID, cc.CompletedBy, cc.CompletionDate)
+			if err != nil {
+				return err
+			}
+		}
 		if pts > 0 {
 			if _, err := tx.ExecContext(ctx,
 				`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note)
@@ -681,7 +724,7 @@ func (s *Store) CompleteChoreAndCreditPoints(ctx context.Context, cc *model.Chor
 				cc.CompletedBy, pts, model.ReasonChoreComplete, cc.ID); err != nil {
 				return err
 			}
-			if err := s.applyAutoContributeTx(ctx, tx, cc.CompletedBy, cc.ID, pts); err != nil {
+			if err := applyAutoContributeTx(ctx, tx, cc.CompletedBy, cc.ID, pts); err != nil {
 				return err
 			}
 		}
@@ -695,49 +738,79 @@ func (s *Store) CompleteChoreAndCreditPoints(ctx context.Context, cc *model.Chor
 		}
 	}
 
-	return tx.Commit()
+	if err := releaseFamilyTaskPoints(ctx, tx, cc.ID); err != nil {
+		return err
+	}
+	milestone, err := recordCompletionStreakTx(ctx, tx, cc.ID, true)
+	if err != nil {
+		return err
+	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+	cc.StreakMilestone = milestone
+	return nil
 }
 
 // ApproveCompletionAndCreditPoints atomically updates a pending completion status to approved
 // and credits the awarded points in a single database transaction. A nil
 // approverID records an automatic (AI) approval.
-func (s *Store) ApproveCompletionAndCreditPoints(ctx context.Context, completionID int64, approverID *int64, pts int) error {
+func (s *Store) ApproveCompletionAndCreditPoints(ctx context.Context, completionID int64, approverID *int64, pts int) (*model.StreakReward, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer tx.Rollback()
 
 	res, err := tx.ExecContext(ctx,
 		`UPDATE chore_completions
 		   SET status = ?, approved_by = ?, approved_at = CURRENT_TIMESTAMP
-		 WHERE id = ? AND status = ?`,
+		 WHERE id = ? AND status = ? AND uncompleted_at IS NULL`,
 		model.StatusApproved, approverID, completionID, model.StatusPending)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	updated, _ := res.RowsAffected()
 	if updated == 0 {
-		return ErrNotPending
+		return nil, ErrNotPending
 	}
 
-	if pts > 0 {
-		var userID int64
-		if err := tx.QueryRowContext(ctx, `SELECT completed_by FROM chore_completions WHERE id = ?`, completionID).Scan(&userID); err != nil {
-			return err
+	var userID int64
+	var date string
+	var backdated bool
+	if err := tx.QueryRowContext(ctx, `SELECT completed_by,completion_date,family_backdated
+		FROM chore_completions WHERE id=?`, completionID).Scan(&userID, &date, &backdated); err != nil {
+		return nil, err
+	}
+	if backdated {
+		pts, err = backdatedPoints(ctx, tx, completionID, userID, normalizeDate(date))
+		if err != nil {
+			return nil, err
 		}
+	}
+	if pts > 0 {
 		if _, err := tx.ExecContext(ctx,
 			`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note)
 			 VALUES (?, ?, ?, ?, '')`,
 			userID, pts, model.ReasonChoreComplete, completionID); err != nil {
-			return err
+			return nil, err
 		}
-		if err := s.applyAutoContributeTx(ctx, tx, userID, completionID, pts); err != nil {
-			return err
+		if err := applyAutoContributeTx(ctx, tx, userID, completionID, pts); err != nil {
+			return nil, err
 		}
 	}
 
-	return tx.Commit()
+	if err := releaseFamilyTaskPoints(ctx, tx, completionID); err != nil {
+		return nil, err
+	}
+	milestone, err := recordCompletionStreakTx(ctx, tx, completionID, true)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return milestone, nil
 }
 
 // ExcuseChoreAndRefundPenalty marks a chore as excused for a schedule and date,
@@ -760,13 +833,13 @@ func (s *Store) ExcuseChoreAndRefundPenalty(ctx context.Context, scheduleID int6
 
 	userID := schedule.AssignedTo
 	var completionID int64
-	var existingStatus string
+	var wasResolved bool
 
 	err = tx.QueryRowContext(ctx,
-		`SELECT id, status FROM chore_completions
+		`SELECT id, status IN ('approved', 'excused') AND uncompleted_at IS NULL FROM chore_completions
 		 WHERE chore_schedule_id = ? AND completion_date = ?
 		 ORDER BY id DESC LIMIT 1`,
-		scheduleID, date).Scan(&completionID, &existingStatus)
+		scheduleID, date).Scan(&completionID, &wasResolved)
 
 	now := time.Now()
 	if err == nil {
@@ -811,13 +884,19 @@ func (s *Store) ExcuseChoreAndRefundPenalty(ctx context.Context, scheduleID int6
 		}
 	}
 
+	if err := releaseFamilyTaskPoints(ctx, tx, completionID); err != nil {
+		return nil, err
+	}
+	milestone, err := recordCompletionStreakTx(ctx, tx, completionID, !wasResolved)
+	if err != nil {
+		return nil, err
+	}
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 
-	_ = s.RecalculateStreak(ctx, userID, date)
-
 	cc := &model.ChoreCompletion{
+		StreakMilestone: milestone,
 		ID:              completionID,
 		ChoreScheduleID: scheduleID,
 		CompletedBy:     userID,
@@ -923,8 +1002,20 @@ func (s *Store) UncompleteChoreAndDebitPoints(ctx context.Context, scheduleID in
 			userID, -netPoints, model.ReasonChoreUncomplete, completionID); err != nil {
 			return err
 		}
-		if err := s.reverseAutoContributeTx(ctx, tx, userID, completionID); err != nil {
+		if err := reverseAutoContributeTx(ctx, tx, userID, completionID); err != nil {
 			return err
+		}
+	}
+
+	if updated > 0 && completionID > 0 {
+		var backdated bool
+		if err := tx.QueryRowContext(ctx, "SELECT family_backdated FROM chore_completions WHERE id=?", completionID).Scan(&backdated); err != nil {
+			return err
+		}
+		if backdated {
+			if err := undoBackdatedRefunds(ctx, tx, scheduleID, userID, completionDate); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -956,7 +1047,7 @@ func (s *Store) DeleteCompletion(ctx context.Context, id int64) error {
 
 // ReviveCompletionAndReverseDebits atomically revives a soft-deleted completion,
 // removes chore_uncomplete debits, and restores auto-contributions in a single transaction.
-func (s *Store) ReviveCompletionAndReverseDebits(ctx context.Context, id int64) error {
+func (s *Store) ReviveCompletionAndReverseDebits(ctx context.Context, id int64, backdated bool) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -966,8 +1057,9 @@ func (s *Store) ReviveCompletionAndReverseDebits(ctx context.Context, id int64) 
 	if _, err := tx.ExecContext(ctx,
 		`UPDATE chore_completions
 		   SET uncompleted_at = NULL,
-		       completed_at   = CURRENT_TIMESTAMP
-		 WHERE id = ?`, id); err != nil {
+		       completed_at   = CURRENT_TIMESTAMP,
+		       family_backdated = family_backdated OR ?
+		 WHERE id = ?`, backdated, id); err != nil {
 		return err
 	}
 
@@ -979,8 +1071,17 @@ func (s *Store) ReviveCompletionAndReverseDebits(ctx context.Context, id int64) 
 
 	revertNote := fmt.Sprintf("auto_revert:completion:%d", id)
 	if _, err := tx.ExecContext(ctx,
-		`DELETE FROM point_transactions WHERE reason = ? AND note = ?`,
+		`DELETE FROM point_transactions WHERE reason = ? AND note = ?
+		 AND (NOT `+separatePetModeSQL+` OR reference_id NOT IN (
+		     SELECT rc.id FROM reward_commitments rc JOIN rewards r ON r.id = rc.reward_id WHERE r.pet_action <> ''
+		 ))`,
 		model.ReasonGoalBreak, revertNote); err != nil {
+		return err
+	}
+	if _, err := recordCompletionStreakTx(ctx, tx, id, false); err != nil {
+		return err
+	}
+	if err := releaseFamilyTaskPoints(ctx, tx, id); err != nil {
 		return err
 	}
 
@@ -1047,14 +1148,14 @@ func (s *Store) GetSchedule(ctx context.Context, id int64) (*model.ChoreSchedule
 func (s *Store) GetCompletionForScheduleDate(ctx context.Context, scheduleID int64, completionDate string) (*model.ChoreCompletion, error) {
 	cc := &model.ChoreCompletion{}
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, chore_schedule_id, completed_by, status, photo_url, approved_by, approved_at, completed_at, completion_date, ai_feedback, ai_confidence, ai_complete, uncompleted_at
+		`SELECT id, chore_schedule_id, completed_by, status, photo_url, approved_by, approved_at, completed_at, completion_date, ai_feedback, ai_confidence, ai_complete, uncompleted_at, family_backdated
 		 FROM chore_completions WHERE chore_schedule_id = ? AND completion_date = ?
 		 ORDER BY uncompleted_at IS NOT NULL,
 		   CASE status WHEN 'approved' THEN 1 WHEN 'excused' THEN 2 WHEN 'pending' THEN 3 ELSE 4 END,
 		   id
 		 LIMIT 1`,
 		scheduleID, completionDate).
-		Scan(&cc.ID, &cc.ChoreScheduleID, &cc.CompletedBy, &cc.Status, &cc.PhotoURL, &cc.ApprovedBy, &cc.ApprovedAt, &cc.CompletedAt, &cc.CompletionDate, &cc.AIFeedback, &cc.AIConfidence, &cc.AIComplete, &cc.UncompletedAt)
+		Scan(&cc.ID, &cc.ChoreScheduleID, &cc.CompletedBy, &cc.Status, &cc.PhotoURL, &cc.ApprovedBy, &cc.ApprovedAt, &cc.CompletedAt, &cc.CompletionDate, &cc.AIFeedback, &cc.AIConfidence, &cc.AIComplete, &cc.UncompletedAt, &cc.Backdated)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -1065,9 +1166,9 @@ func (s *Store) GetCompletionForScheduleDate(ctx context.Context, scheduleID int
 func (s *Store) GetCompletion(ctx context.Context, id int64) (*model.ChoreCompletion, error) {
 	cc := &model.ChoreCompletion{}
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, chore_schedule_id, completed_by, status, photo_url, approved_by, approved_at, completed_at, completion_date, ai_feedback, ai_confidence, ai_complete, uncompleted_at
+		`SELECT id, chore_schedule_id, completed_by, status, photo_url, approved_by, approved_at, completed_at, completion_date, ai_feedback, ai_confidence, ai_complete, uncompleted_at, family_backdated
 		 FROM chore_completions WHERE id = ?`, id).
-		Scan(&cc.ID, &cc.ChoreScheduleID, &cc.CompletedBy, &cc.Status, &cc.PhotoURL, &cc.ApprovedBy, &cc.ApprovedAt, &cc.CompletedAt, &cc.CompletionDate, &cc.AIFeedback, &cc.AIConfidence, &cc.AIComplete, &cc.UncompletedAt)
+		Scan(&cc.ID, &cc.ChoreScheduleID, &cc.CompletedBy, &cc.Status, &cc.PhotoURL, &cc.ApprovedBy, &cc.ApprovedAt, &cc.CompletedAt, &cc.CompletionDate, &cc.AIFeedback, &cc.AIConfidence, &cc.AIComplete, &cc.UncompletedAt, &cc.Backdated)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -1261,16 +1362,45 @@ func (s *Store) CreditChorePoints(ctx context.Context, userID, completionID int6
 		return err
 	}
 	defer tx.Rollback()
+	if err := creditChorePointsTx(ctx, tx, userID, completionID, amount); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *Store) CreditChorePointsUpTo(ctx context.Context, userID, completionID int64, target int) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	var credited int
+	err = tx.QueryRowContext(ctx, `SELECT COALESCE(SUM(pt.amount),0) FROM chore_completions cc
+		LEFT JOIN point_transactions pt ON pt.reference_id = cc.id AND pt.reason IN (?, ?)
+		WHERE cc.id = ? AND cc.completed_by = ? AND cc.status = 'approved' AND cc.uncompleted_at IS NULL
+		GROUP BY cc.id`, model.ReasonChoreComplete, model.ReasonExpiryPenalty, completionID, userID).Scan(&credited)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if target > credited {
+		if err := creditChorePointsTx(ctx, tx, userID, completionID, target-credited); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func creditChorePointsTx(ctx context.Context, tx *sql.Tx, userID, completionID int64, amount int) error {
 	if _, err := tx.ExecContext(ctx,
 		`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note)
 		 VALUES (?, ?, ?, ?, '')`,
 		userID, amount, model.ReasonChoreComplete, completionID); err != nil {
 		return err
 	}
-	if err := s.applyAutoContributeTx(ctx, tx, userID, completionID, amount); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return applyAutoContributeTx(ctx, tx, userID, completionID, amount)
 }
 
 func (s *Store) DebitChorePoints(ctx context.Context, userID, completionID int64, amount int) error {
@@ -1285,7 +1415,7 @@ func (s *Store) DebitChorePoints(ctx context.Context, userID, completionID int64
 		userID, -amount, model.ReasonChoreUncomplete, completionID); err != nil {
 		return err
 	}
-	if err := s.reverseAutoContributeTx(ctx, tx, userID, completionID); err != nil {
+	if err := reverseAutoContributeTx(ctx, tx, userID, completionID); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -1430,7 +1560,7 @@ func (s *Store) ReverseStrayChoreCredit(ctx context.Context, txnID int64) error 
 		}
 		return err
 	}
-	if err := s.reverseAutoContributeTx(ctx, tx, orig.UserID, *orig.ReferenceID); err != nil {
+	if err := reverseAutoContributeTx(ctx, tx, orig.UserID, *orig.ReferenceID); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -1565,14 +1695,7 @@ func (s *Store) ReversePointTransaction(ctx context.Context, txnID int64) (*mode
 	// in, as long as the goal is still active; otherwise they stay spendable.
 	if orig.Reason == model.ReasonPointsDecay && orig.IdempotencyKey != nil {
 		if parts := strings.SplitN(*orig.IdempotencyKey, ":", 3); len(parts) == 3 && parts[0] == "points_decay" {
-			if _, err := tx.ExecContext(ctx,
-				`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note, reverses_id)
-				 SELECT g.user_id, -g.amount, g.reason, g.reference_id, 'Undone', g.id
-				 FROM point_transactions g
-				 JOIN reward_commitments rc ON rc.id = g.reference_id
-				 WHERE g.user_id = ? AND g.reason = ? AND g.note = ? AND rc.status = ?
-				   AND NOT EXISTS (SELECT 1 FROM point_transactions r WHERE r.reverses_id = g.id)`,
-				orig.UserID, model.ReasonGoalBreak, decayReclaimNote(parts[2]), model.CommitmentActive); err != nil {
+			if err := restoreDecaySavings(ctx, tx, orig.UserID, parts[2], "Undone"); err != nil {
 				return nil, err
 			}
 		}
@@ -1658,7 +1781,12 @@ func (s *Store) AdminAdjustPoints(ctx context.Context, userID int64, amount int,
 // --- Rewards ---
 
 func (s *Store) CreateReward(ctx context.Context, r *model.Reward) error {
-	res, err := s.db.ExecContext(ctx,
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx,
 		`INSERT INTO rewards (name, description, icon, cost, stock, active, shareable, pet_action, pet_item, created_by)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.Name, r.Description, r.Icon, r.Cost, r.Stock, r.Active, boolToInt(r.Shareable), r.PetAction, r.PetItem, r.CreatedBy)
@@ -1666,7 +1794,12 @@ func (s *Store) CreateReward(ctx context.Context, r *model.Reward) error {
 		return err
 	}
 	r.ID, _ = res.LastInsertId()
-	return nil
+	if r.Limits != nil && (*r.Limits != model.RewardLimits{}) {
+		if err := saveRewardLimits(ctx, tx, r.ID, *r.Limits); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 func (s *Store) GetReward(ctx context.Context, id int64) (*model.Reward, error) {
@@ -1763,6 +1896,11 @@ func (s *Store) ListRewardsWithAssignments(ctx context.Context) ([]model.Reward,
 			return nil, err
 		}
 		rewards[i].Assignments = assignments
+		limits, err := s.GetRewardLimits(ctx, rewards[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		rewards[i].Limits = limits
 	}
 	return rewards, nil
 }
@@ -1840,6 +1978,11 @@ func (s *Store) UpdateReward(ctx context.Context, r *model.Reward) error {
 		`UPDATE rewards SET name=?, description=?, icon=?, cost=?, stock=?, active=?, shareable=?, pet_action=?, pet_item=? WHERE id=?`,
 		r.Name, r.Description, r.Icon, r.Cost, r.Stock, boolToInt(r.Active), boolToInt(r.Shareable), r.PetAction, r.PetItem, r.ID); err != nil {
 		return err
+	}
+	if r.Limits != nil {
+		if err := saveRewardLimits(ctx, tx, r.ID, *r.Limits); err != nil {
+			return err
+		}
 	}
 
 	switch {
@@ -1972,6 +2115,10 @@ func markFriendSendPaid(ctx context.Context, tx *sql.Tx, sendID string, redempti
 // dropped connection can't leave points charged for a gift that's never
 // sent. If the reserved send is gone, nothing is charged.
 func (s *Store) RedeemRewardFor(ctx context.Context, userID, rewardID int64, friendSendID string) (*model.RewardRedemption, error) {
+	return s.RedeemRewardChecked(ctx, userID, rewardID, friendSendID, "")
+}
+
+func (s *Store) RedeemRewardChecked(ctx context.Context, userID, rewardID int64, friendSendID, expectedPetMode string) (*model.RewardRedemption, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
@@ -1982,9 +2129,10 @@ func (s *Store) RedeemRewardFor(ctx context.Context, userID, rewardID int64, fri
 	var baseCost int
 	var stock sql.NullInt64
 	var active, shareable int
+	var petAction, name string
 	err = tx.QueryRowContext(ctx,
-		`SELECT cost, stock, active, shareable FROM rewards WHERE id = ?`, rewardID).
-		Scan(&baseCost, &stock, &active, &shareable)
+		`SELECT cost, stock, active, shareable, pet_action, name FROM rewards WHERE id = ?`, rewardID).
+		Scan(&baseCost, &stock, &active, &shareable, &petAction, &name)
 	if err != nil {
 		return nil, fmt.Errorf("reward not found")
 	}
@@ -1993,6 +2141,16 @@ func (s *Store) RedeemRewardFor(ctx context.Context, userID, rewardID int64, fri
 	}
 	if stock.Valid && stock.Int64 <= 0 {
 		return nil, fmt.Errorf("reward is out of stock")
+	}
+	mode := ""
+	if petAction != "" {
+		mode, err = petMode(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if expectedPetMode != "" && expectedPetMode != mode {
+		return nil, ErrPetModeChanged
 	}
 
 	// Check if reward has assignments and if user is assigned
@@ -2015,13 +2173,59 @@ func (s *Store) RedeemRewardFor(ctx context.Context, userID, rewardID int64, fri
 			return nil, fmt.Errorf("reward is not available to you")
 		}
 	}
+	limits, err := rewardLimits(ctx, tx, rewardID)
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	if shareable != 1 || petAction != "" {
+		if err := checkRewardAvailability(ctx, tx, rewardID, limits, now, userID); err != nil {
+			return nil, err
+		}
+	}
+	if mode == model.PetModeProgress || mode == model.PetModeSeparate {
+		var enabled bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM app_settings WHERE key = ? AND value = 'true')`, SettingPetsEnabled).Scan(&enabled); err != nil {
+			return nil, err
+		}
+		if !enabled {
+			return nil, errors.New("pets are turned off")
+		}
+		if mode == model.PetModeProgress || petAction == model.PetActionCharacter {
+			progress, err := petProgress(ctx, tx, userID)
+			if err != nil {
+				return nil, err
+			}
+			if unlock := progress.Unlock(petAction); unlock.Locked() {
+				return nil, &PetLockedError{Unlock: unlock}
+			}
+		}
+		petCost := 0
+		if mode == model.PetModeSeparate {
+			if err := tx.QueryRowContext(ctx, `SELECT COALESCE(
+				(SELECT custom_cost FROM reward_assignments WHERE reward_id = ? AND user_id = ?), ?)`, rewardID, userID, baseCost).Scan(&petCost); err != nil {
+				return nil, err
+			}
+			if petCost <= 0 {
+				return nil, errors.New("pet reward must have a positive price")
+			}
+		}
+		out, err := redeemWithoutRewardPoints(ctx, tx, userID, rewardID, name, friendSendID, stock, petCost)
+		if err != nil {
+			return nil, err
+		}
+		if err := tx.Commit(); err != nil {
+			return nil, err
+		}
+		return out, nil
+	}
 
 	// Shareable rewards must be redeemed through their pool: anyone in the
 	// pool can hit redeem once it's fully funded, and each kid is debited
 	// only their contribution. This enforces the social contract — no kid
 	// alone shoulders the cost on a family goal.
 	if shareable == 1 {
-		out, err := s.redeemSharedPoolTx(ctx, tx, userID, rewardID, stock)
+		out, err := s.redeemSharedPoolTx(ctx, tx, userID, rewardID, stock, limits, now)
 		if err != nil {
 			return nil, err
 		}
@@ -2145,7 +2349,7 @@ func (s *Store) RedeemRewardFor(ctx context.Context, userID, rewardID int64, fri
 // contributor is debited their saved amount, the pool is marked redeemed,
 // stock decrements once. The caller must be a contributor with a non-zero
 // saved share. Returns the calling user's RewardRedemption row.
-func (s *Store) redeemSharedPoolTx(ctx context.Context, tx *sql.Tx, userID, rewardID int64, stock sql.NullInt64) (*model.RewardRedemption, error) {
+func (s *Store) redeemSharedPoolTx(ctx context.Context, tx *sql.Tx, userID, rewardID int64, stock sql.NullInt64, limits *model.RewardLimits, now time.Time) (*model.RewardRedemption, error) {
 	// Find the active pool for this reward.
 	var poolID int64
 	var poolTarget int
@@ -2214,7 +2418,22 @@ func (s *Store) redeemSharedPoolTx(ctx context.Context, tx *sql.Tx, userID, rewa
 		}
 		contribs = append(contribs, c)
 	}
+	if err := contributorRows.Err(); err != nil {
+		contributorRows.Close()
+		return nil, err
+	}
 	contributorRows.Close()
+	if limits != nil {
+		var paying []int64
+		for _, c := range contribs {
+			if c.saved > 0 {
+				paying = append(paying, c.userID)
+			}
+		}
+		if err := checkRewardAvailability(ctx, tx, rewardID, limits, now, paying...); err != nil {
+			return nil, err
+		}
+	}
 
 	var callerRedemption *model.RewardRedemption
 	for _, c := range contribs {
@@ -2295,6 +2514,8 @@ func (s *Store) redeemSharedPoolTx(ctx context.Context, tx *sql.Tx, userID, rewa
 // ErrNotPending is returned when approving a completion that is no longer
 // pending (already approved, rejected, or gone).
 var ErrNotPending = fmt.Errorf("completion is not pending")
+
+var ErrChoreAlreadyCompleted = errors.New("chore already completed for this date")
 
 var ErrActiveCommitmentExists = fmt.Errorf("user already has an active commitment")
 
@@ -2519,10 +2740,14 @@ func (s *Store) CreateCommitment(ctx context.Context, userID, rewardID int64, au
 
 	var baseCost int
 	var active, shareable int
+	var usesPetPoints bool
 	if err := tx.QueryRowContext(ctx,
-		`SELECT cost, active, shareable FROM rewards WHERE id = ?`, rewardID).
-		Scan(&baseCost, &active, &shareable); err != nil {
+		`SELECT cost, active, shareable, pet_action <> '' AND `+separatePetModeSQL+` FROM rewards WHERE id = ?`, rewardID).
+		Scan(&baseCost, &active, &shareable, &usesPetPoints); err != nil {
 		return nil, fmt.Errorf("reward not found")
+	}
+	if usesPetPoints {
+		return nil, errors.New("pet rewards are paid from the pet points account")
 	}
 	if active != 1 {
 		return nil, fmt.Errorf("reward is not active")
@@ -2694,9 +2919,11 @@ func (s *Store) ContributeToCommitment(ctx context.Context, userID, commitmentID
 	var status string
 	var target int
 	var poolID sql.NullInt64
+	var usesPetPoints bool
 	if err := tx.QueryRowContext(ctx,
-		`SELECT user_id, status, target_cost, shared_pool_id FROM reward_commitments WHERE id = ?`,
-		commitmentID).Scan(&ownerID, &status, &target, &poolID); err != nil {
+		`SELECT rc.user_id, rc.status, rc.target_cost, rc.shared_pool_id, r.pet_action <> '' AND `+separatePetModeSQL+`
+		 FROM reward_commitments rc JOIN rewards r ON r.id = rc.reward_id WHERE rc.id = ?`,
+		commitmentID).Scan(&ownerID, &status, &target, &poolID, &usesPetPoints); err != nil {
 		return fmt.Errorf("commitment not found")
 	}
 	if ownerID != userID {
@@ -2704,6 +2931,9 @@ func (s *Store) ContributeToCommitment(ctx context.Context, userID, commitmentID
 	}
 	if status != model.CommitmentActive {
 		return fmt.Errorf("commitment is not active")
+	}
+	if usesPetPoints {
+		return errors.New("pet rewards are paid from the pet points account")
 	}
 
 	var remaining int
@@ -2833,15 +3063,15 @@ func (s *Store) BreakCommitment(ctx context.Context, userID, commitmentID int64)
 // join order). Each commitment is capped at its remaining target — for
 // shared shares the cap is the *pool's* remaining capacity so the last kid
 // in can't push the pool past 100%. Stops when the credit is exhausted.
-func (s *Store) applyAutoContributeTx(ctx context.Context, tx *sql.Tx, userID, completionID int64, creditAmount int) error {
+func applyAutoContributeTx(ctx context.Context, tx *sql.Tx, userID, completionID int64, creditAmount int) error {
 	if creditAmount <= 0 {
 		return nil
 	}
 	rows, err := tx.QueryContext(ctx,
-		`SELECT id, auto_contribute_percent, target_cost, shared_pool_id
-		 FROM reward_commitments
-		 WHERE user_id = ? AND status = ?
-		 ORDER BY shared_pool_id IS NULL DESC, created_at ASC`,
+		`SELECT rc.id, rc.auto_contribute_percent, rc.target_cost, rc.shared_pool_id
+		 FROM reward_commitments rc JOIN rewards r ON r.id = rc.reward_id
+		 WHERE rc.user_id = ? AND rc.status = ? AND (r.pet_action = '' OR NOT `+separatePetModeSQL+`)
+		 ORDER BY rc.shared_pool_id IS NULL DESC, rc.created_at ASC`,
 		userID, model.CommitmentActive)
 	if err != nil {
 		return err
@@ -2930,7 +3160,7 @@ func (s *Store) applyAutoContributeTx(ctx context.Context, tx *sql.Tx, userID, c
 // reverseAutoContributeTx reverses any auto-contributions tied to this
 // completion if their commitment is still active. Idempotent: looks for a
 // previously emitted reversal note and skips work it already did.
-func (s *Store) reverseAutoContributeTx(ctx context.Context, tx *sql.Tx, userID, completionID int64) error {
+func reverseAutoContributeTx(ctx context.Context, tx *sql.Tx, userID, completionID int64) error {
 	autoNote := fmt.Sprintf("auto:completion:%d", completionID)
 	revertNote := fmt.Sprintf("auto_revert:completion:%d", completionID)
 
@@ -2997,95 +3227,6 @@ func (s *Store) GetUserStreak(ctx context.Context, userID int64) (*model.UserStr
 	return st, err
 }
 
-func (s *Store) RecalculateStreak(ctx context.Context, userID int64, today string) error {
-	now, err := time.Parse(model.DateFormat, today)
-	if err != nil {
-		return err
-	}
-
-	streak := 0
-	// Walk backwards from yesterday (today may be incomplete)
-	for i := 1; i <= 365; i++ {
-		d := now.AddDate(0, 0, -i)
-		dateStr := d.Format(model.DateFormat)
-		chores, err := s.GetScheduledChoresForUser(ctx, userID, []string{dateStr}, d)
-		if err != nil {
-			return err
-		}
-		// Filter to required + core only (bonus and optional don't count)
-		var nonBonus []model.ScheduledChore
-		for _, c := range chores {
-			if model.CountsTowardDay(c.Category) {
-				nonBonus = append(nonBonus, c)
-			}
-		}
-		if len(nonBonus) == 0 {
-			continue // free day, don't break or count
-		}
-		allDone := true
-		for _, c := range nonBonus {
-			if !c.Completed {
-				allDone = false
-				break
-			}
-		}
-		if !allDone {
-			break
-		}
-		streak++
-	}
-
-	// Check if today is also fully complete (adds to streak)
-	todayChores, err := s.GetScheduledChoresForUser(ctx, userID, []string{today}, now)
-	if err != nil {
-		return err
-	}
-	var todayNonBonus []model.ScheduledChore
-	for _, c := range todayChores {
-		if model.CountsTowardDay(c.Category) {
-			todayNonBonus = append(todayNonBonus, c)
-		}
-	}
-	todayComplete := len(todayNonBonus) > 0
-	for _, c := range todayNonBonus {
-		if !c.Completed {
-			todayComplete = false
-			break
-		}
-	}
-	if todayComplete {
-		streak++
-	}
-
-	var startDate *string
-	if streak > 0 {
-		d := now.AddDate(0, 0, -(streak - 1))
-		s := d.Format(model.DateFormat)
-		startDate = &s
-	}
-
-	var lastCompleted *string
-	if todayComplete {
-		lastCompleted = &today
-	} else if streak > 0 {
-		yesterday := now.AddDate(0, 0, -1).Format(model.DateFormat)
-		lastCompleted = &yesterday
-	}
-
-	_, err = s.db.ExecContext(ctx,
-		`INSERT INTO user_streaks (user_id, current_streak, longest_streak, streak_start_date, last_completed_date, updated_at)
-		 VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
-		 ON CONFLICT(user_id) DO UPDATE SET
-			current_streak = ?,
-			longest_streak = MAX(user_streaks.longest_streak, ?),
-			streak_start_date = ?,
-			last_completed_date = ?,
-			updated_at = CURRENT_TIMESTAMP`,
-		userID, streak, streak, startDate, lastCompleted,
-		streak, streak, startDate, lastCompleted)
-	return err
-}
-
 func (s *Store) ListStreakRewards(ctx context.Context) ([]model.StreakReward, error) {
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT id, streak_days, bonus_points, label FROM streak_rewards ORDER BY streak_days`)
@@ -3123,16 +3264,18 @@ func (s *Store) DeleteStreakReward(ctx context.Context, id int64) error {
 // --- Reward Redemption History ---
 
 type RedemptionHistoryRow struct {
-	ID          int64     `json:"id"`
-	RewardName  string    `json:"reward_name"`
-	RewardIcon  string    `json:"reward_icon"`
-	PointsSpent int       `json:"points_spent"`
-	CreatedAt   time.Time `json:"created_at"`
+	PetPointsSpent int       `json:"pet_points_spent,omitempty"`
+	ID             int64     `json:"id"`
+	RewardName     string    `json:"reward_name"`
+	RewardIcon     string    `json:"reward_icon"`
+	PointsSpent    int       `json:"points_spent"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 func (s *Store) ListRedemptionsForUser(ctx context.Context, userID int64, limit int) ([]RedemptionHistoryRow, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT rr.id, r.name, r.icon, rr.points_spent, rr.created_at
+		SELECT rr.id, r.name, r.icon, rr.points_spent, rr.created_at,
+		       COALESCE((SELECT -fp.amount FROM family_pet_point_entries fp WHERE fp.redemption_id = rr.id AND fp.reason = 'redeem'), 0)
 		FROM reward_redemptions rr
 		JOIN rewards r ON r.id = rr.reward_id
 		WHERE rr.user_id = ?
@@ -3145,7 +3288,7 @@ func (s *Store) ListRedemptionsForUser(ctx context.Context, userID int64, limit 
 	var result []RedemptionHistoryRow
 	for rows.Next() {
 		var r RedemptionHistoryRow
-		if err := rows.Scan(&r.ID, &r.RewardName, &r.RewardIcon, &r.PointsSpent, &r.CreatedAt); err != nil {
+		if err := rows.Scan(&r.ID, &r.RewardName, &r.RewardIcon, &r.PointsSpent, &r.CreatedAt, &r.PetPointsSpent); err != nil {
 			return nil, err
 		}
 		result = append(result, r)
@@ -3201,8 +3344,8 @@ func (s *Store) UndoRedemption(ctx context.Context, redemptionID int64) error {
 	var commitmentPoolID sql.NullInt64
 	err = tx.QueryRowContext(ctx,
 		`SELECT id, shared_pool_id FROM reward_commitments
-		 WHERE user_id = ? AND reward_id = ? AND status = ?`,
-		userID, rewardID, model.CommitmentRedeemed).Scan(&commitmentID, &commitmentPoolID)
+		 WHERE user_id = ? AND reward_id = ? AND status = ? AND ? > 0`,
+		userID, rewardID, model.CommitmentRedeemed, pointsSpent).Scan(&commitmentID, &commitmentPoolID)
 	if err != nil && err != sql.ErrNoRows {
 		return err
 	}
@@ -3402,6 +3545,16 @@ var ErrDecayAlreadyApplied = fmt.Errorf("points decay already applied for this u
 // happens in one transaction: if the idempotency key rejects the decay row,
 // the clawback is rolled back with it.
 func (s *Store) DebitDecayWithClawback(ctx context.Context, userID int64, amount int, date, note string) (int, []DecayClawback, error) {
+	return s.debitDecay(ctx, userID, amount, date, note, false)
+}
+
+// DebitMissedDayDecay rechecks the day inside the debit transaction so a
+// completion submitted after the background scan cannot be charged.
+func (s *Store) DebitMissedDayDecay(ctx context.Context, userID int64, amount int, date, note string) (int, []DecayClawback, error) {
+	return s.debitDecay(ctx, userID, amount, date, note, true)
+}
+
+func (s *Store) debitDecay(ctx context.Context, userID int64, amount int, date, note string, whenMissed bool) (int, []DecayClawback, error) {
 	if amount <= 0 {
 		return 0, nil, nil
 	}
@@ -3411,6 +3564,19 @@ func (s *Store) DebitDecayWithClawback(ctx context.Context, userID int64, amount
 		return 0, nil, err
 	}
 	defer tx.Rollback()
+
+	if whenMissed {
+		chores, err := scheduledChoresForUser(ctx, tx, userID, []string{date}, time.Now())
+		if err != nil {
+			return 0, nil, err
+		}
+		if !slices.ContainsFunc(chores, func(c model.ScheduledChore) bool {
+			return model.CountsTowardDay(c.Category) && !c.Completed &&
+				(c.FamilyTask == nil || (c.FamilyTask.End == date && c.FamilyTask.AttemptID == 0))
+		}) {
+			return 0, nil, nil
+		}
+	}
 
 	var spendable int
 	if err := tx.QueryRowContext(ctx,
@@ -3538,22 +3704,32 @@ func missedChorePenaltyKey(userID, scheduleID int64, date string) string {
 }
 
 func (s *Store) DebitMissedChore(ctx context.Context, userID int64, scheduleID int64, amount int, date string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := checkVacationCompletion(ctx, tx, scheduleID, date); err != nil {
+		return err
+	}
 	key := missedChorePenaltyKey(userID, scheduleID, date)
 	// The partial UNIQUE index on idempotency_key ensures that concurrent
 	// or retried invocations for the same (user, schedule, date) cannot
 	// insert duplicate penalty rows. Treat a UNIQUE violation as a
 	// successful no-op so callers don't have to distinguish the race.
-	_, err := s.db.ExecContext(ctx,
+	_, err = tx.ExecContext(ctx,
 		`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note, idempotency_key)
-		 VALUES (?, ?, 'missed_chore', ?, ?, ?)`,
-		userID, -amount, scheduleID, "Penalty for missed chore on "+date, key)
+		 SELECT ?, ?, 'missed_chore', ?, ?, ?
+		 WHERE NOT EXISTS (SELECT 1 FROM chore_completions
+			WHERE chore_schedule_id=? AND completion_date=? AND uncompleted_at IS NULL)`,
+		userID, -amount, scheduleID, "Penalty for missed chore on "+date, key, scheduleID, date)
 	if err != nil {
 		if isUniqueConstraintErr(err) {
 			return nil
 		}
 		return err
 	}
-	return nil
+	return tx.Commit()
 }
 
 func (s *Store) HasMissedChorePenalty(ctx context.Context, scheduleID int64, date string) (bool, error) {
@@ -3663,8 +3839,10 @@ func (s *Store) CompleteFCFSSiblings(ctx context.Context, groupID string, comple
 
 	for _, sid := range siblingIDs {
 		_, err := s.db.ExecContext(ctx,
-			`INSERT INTO chore_completions (chore_schedule_id, completed_by, status, completion_date) VALUES (?, ?, 'approved', ?)`,
-			sid, completedByUserID, date)
+			`INSERT INTO chore_completions (chore_schedule_id, completed_by, status, completion_date, family_backdated)
+			 SELECT ?, ?, 'approved', ?, family_backdated FROM chore_completions
+			 WHERE chore_schedule_id=? AND completion_date=? AND status='approved' AND uncompleted_at IS NULL
+			 ORDER BY id LIMIT 1`, sid, completedByUserID, date, excludeScheduleID, date)
 		if err != nil {
 			return err
 		}
@@ -3743,11 +3921,18 @@ func (s *Store) UncompleteFCFSGroupAndDebitPoints(ctx context.Context, groupID, 
 			c.userID, -c.net, model.ReasonChoreUncomplete, c.completionID); err != nil {
 			return nil, err
 		}
-		if err := s.reverseAutoContributeTx(ctx, tx, c.userID, c.completionID); err != nil {
+		if err := reverseAutoContributeTx(ctx, tx, c.userID, c.completionID); err != nil {
 			return nil, err
 		}
 	}
 
+	// This explicit uncheck takes back pet credits before the existing hard delete.
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE chore_completions SET uncompleted_at = CURRENT_TIMESTAMP WHERE chore_schedule_id IN (
+		   SELECT id FROM chore_schedules WHERE fcfs_group_id = ?
+		 ) AND completion_date = ? AND uncompleted_at IS NULL`, groupID, date); err != nil {
+		return nil, err
+	}
 	if _, err := tx.ExecContext(ctx,
 		`DELETE FROM chore_completions WHERE chore_schedule_id IN (
 		   SELECT id FROM chore_schedules WHERE fcfs_group_id = ?
@@ -4133,8 +4318,12 @@ func (s *Store) GetExpiredChores(ctx context.Context, date string, currentTime s
 	UserName   string
 	DueBy      string
 }, error) {
+	vacation, err := s.Vacation(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT cs.id, c.title, cs.assigned_to, u.name, cs.due_by
+		SELECT cs.id, c.title, cs.assigned_to, u.name, cs.due_by, c.id
 		FROM chore_schedules cs
 		JOIN chores c ON c.id = cs.chore_id
 		JOIN users u ON u.id = cs.assigned_to
@@ -4173,6 +4362,7 @@ func (s *Store) GetExpiredChores(ctx context.Context, date string, currentTime s
 		DueBy      string
 	}
 	for rows.Next() {
+		var choreID int64
 		var r struct {
 			ScheduleID int64
 			ChoreTitle string
@@ -4180,10 +4370,12 @@ func (s *Store) GetExpiredChores(ctx context.Context, date string, currentTime s
 			UserName   string
 			DueBy      string
 		}
-		if err := rows.Scan(&r.ScheduleID, &r.ChoreTitle, &r.UserID, &r.UserName, &r.DueBy); err != nil {
+		if err := rows.Scan(&r.ScheduleID, &r.ChoreTitle, &r.UserID, &r.UserName, &r.DueBy, &choreID); err != nil {
 			return nil, err
 		}
-		result = append(result, r)
+		if vacation.Active(choreID, date) {
+			result = append(result, r)
+		}
 	}
 	return result, rows.Err()
 }
@@ -4264,7 +4456,22 @@ func (s *Store) ReportKidSummaries(ctx context.Context, startDate, endDate strin
 		r.TotalAssigned = r.TotalCompleted + totalMissed
 		results = append(results, r)
 	}
-	return results, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	misses, err := s.familyMisses(ctx, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	counts := map[int64]int{}
+	for _, m := range misses {
+		counts[m.user] += m.chore.FamilyTask.Target - m.chore.FamilyTask.Done
+	}
+	for i := range results {
+		results[i].TotalAssigned += counts[results[i].UserID]
+	}
+	return results, nil
 }
 
 type MissedChoreRow struct {
@@ -4290,8 +4497,7 @@ func (s *Store) ReportMostMissed(ctx context.Context, startDate, endDate string)
 		AND cc.uncompleted_at IS NULL
 		AND cc.completion_date >= ? AND cc.completion_date <= ?
 		GROUP BY c.id, c.title
-		ORDER BY miss_count DESC
-		LIMIT 10`
+		ORDER BY miss_count DESC`
 
 	rows, err := s.db.QueryContext(ctx, query, startDate, endDate)
 	if err != nil {
@@ -4307,7 +4513,35 @@ func (s *Store) ReportMostMissed(ctx context.Context, startDate, endDate string)
 		}
 		results = append(results, r)
 	}
-	return results, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	misses, err := s.familyMisses(ctx, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	index := map[int64]int{}
+	for i, r := range results {
+		index[r.ChoreID] = i
+	}
+	for _, m := range misses {
+		i, ok := index[m.chore.ChoreID]
+		if !ok {
+			i = len(results)
+			index[m.chore.ChoreID] = i
+			results = append(results, MissedChoreRow{ChoreID: m.chore.ChoreID, ChoreName: m.chore.Title})
+		}
+		results[i].MissCount += m.chore.FamilyTask.Target - m.chore.FamilyTask.Done
+		names := strings.Split(results[i].Kids, ",")
+		if results[i].Kids == "" {
+			results[i].Kids = m.name
+		} else if !slices.Contains(names, m.name) {
+			results[i].Kids += "," + m.name
+		}
+	}
+	slices.SortStableFunc(results, func(a, b MissedChoreRow) int { return b.MissCount - a.MissCount })
+	return results[:min(10, len(results))], nil
 }
 
 type TrendDayRow struct {
@@ -4345,7 +4579,29 @@ func (s *Store) ReportCompletionTrend(ctx context.Context, startDate, endDate st
 		r.Date = normalizeDate(r.Date)
 		results = append(results, r)
 	}
-	return results, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	misses, err := s.familyMisses(ctx, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	index := map[string]int{}
+	for i, r := range results {
+		index[r.Date] = i
+	}
+	for _, m := range misses {
+		i, ok := index[m.chore.Date]
+		if !ok {
+			i = len(results)
+			index[m.chore.Date] = i
+			results = append(results, TrendDayRow{Date: m.chore.Date})
+		}
+		results[i].Assigned += m.chore.FamilyTask.Target - m.chore.FamilyTask.Done
+	}
+	slices.SortFunc(results, func(a, b TrendDayRow) int { return strings.Compare(a.Date, b.Date) })
+	return results, nil
 }
 
 type CategoryStatRow struct {
@@ -4384,7 +4640,29 @@ func (s *Store) ReportCategoryBreakdown(ctx context.Context, startDate, endDate 
 		}
 		results = append(results, r)
 	}
-	return results, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	misses, err := s.familyMisses(ctx, startDate, endDate)
+	if err != nil {
+		return nil, err
+	}
+	index := map[string]int{}
+	for i, r := range results {
+		index[r.Category] = i
+	}
+	for _, m := range misses {
+		i, ok := index[m.chore.Category]
+		if !ok {
+			i = len(results)
+			index[m.chore.Category] = i
+			results = append(results, CategoryStatRow{Category: m.chore.Category})
+		}
+		results[i].TotalAssigned += m.chore.FamilyTask.Target - m.chore.FamilyTask.Done
+	}
+	slices.SortFunc(results, func(a, b CategoryStatRow) int { return strings.Compare(a.Category, b.Category) })
+	return results, nil
 }
 
 type PointsSummaryRow struct {

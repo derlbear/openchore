@@ -3,9 +3,11 @@ package api
 import (
 	"net/http"
 	"os"
+	"sync"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	"github.com/liftedkilt/openchore/internal/backup"
 	"github.com/liftedkilt/openchore/internal/discord"
 	"github.com/liftedkilt/openchore/internal/friends"
 	"github.com/liftedkilt/openchore/internal/mcp"
@@ -17,6 +19,7 @@ import (
 type Auth struct {
 	Sessions *SessionManager
 	OIDC     *OIDCService
+	Backups  *backup.Service
 	// Friends is the friend-families service; nil makes one (the caller
 	// that wants its background sync passes its own and starts it).
 	Friends *friends.Service
@@ -24,6 +27,15 @@ type Auth struct {
 
 func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.Mux, *ChoreHandler, *ReportsHandler) {
 	r := chi.NewRouter()
+	r.Use(func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if auth.Backups != nil && auth.Backups.Pending() && req.URL.Path != "/api/backup/status" {
+				backupError(w, backup.ErrBusy)
+				return
+			}
+			next.ServeHTTP(w, req)
+		})
+	})
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 
@@ -48,6 +60,8 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 	triggers := NewTriggerHandler(s)
 	tokens := NewTokenHandler(s)
 	setup := NewSetupHandler(s, auth.Sessions)
+	backups := backupHandler{service: auth.Backups}
+	var setupLock sync.Mutex
 	reports := NewReportsHandler(s, dispatcher, discordNotifier, aiSvc)
 	authH := NewAuthHandler(s, auth.Sessions, dispatcher, auth.OIDC)
 	oidcH := auth.OIDC
@@ -66,6 +80,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 		r.Use(CheckOrigin(auth.OIDC.publicURL))
 
 		// Public: list users (for profile selection screen)
+		r.Get("/family/preferences", admin.FamilyPreferences)
 		r.Get("/users", users.List)
 		r.Get("/users/{id}", users.Get)
 
@@ -93,7 +108,25 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 		r.Post("/hooks/trigger/{uuid}", triggers.FireTrigger)
 
 		// Initial setup (only works when no users exist)
-		r.Post("/setup", setup.Setup)
+		r.Group(func(r chi.Router) {
+			r.Use(func(next http.Handler) http.Handler {
+				return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+					if !setupLock.TryLock() {
+						backupError(w, backup.ErrBusy)
+						return
+					}
+					defer setupLock.Unlock()
+					if auth.Backups != nil && auth.Backups.Pending() {
+						backupError(w, backup.ErrBusy)
+						return
+					}
+					next.ServeHTTP(w, req)
+				})
+			})
+			r.Post("/setup", setup.Setup)
+			backups.setupRoutes(r)
+		})
+		r.Get("/backup/status", backups.status)
 
 		// Authenticated routes (session cookie, session bearer, or API token)
 		r.Group(func(r chi.Router) {
@@ -117,6 +150,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 
 			// Any user can complete/uncomplete chores
 			r.Post("/schedules/{scheduleID}/complete", chores.Complete)
+			r.Post("/family/tasks/{scheduleID}/action", chores.FamilyTaskAction)
 			r.Delete("/schedules/{scheduleID}/complete", chores.Uncomplete)
 			r.Post("/upload", chores.UploadPhoto)
 			r.Put("/completions/{id}/photo", chores.AttachPhoto)
@@ -129,6 +163,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 
 			// Any user can view and redeem rewards
 			r.Get("/me/pet", pets.Mine)
+			r.Get("/me/pet-points", pets.Points)
 			r.Post("/me/pet", pets.Adopt)
 			r.Patch("/me/pet", pets.Update)
 
@@ -153,6 +188,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 			// Admin-only routes
 			r.Group(func(r chi.Router) {
 				r.Use(RequireAdmin)
+				backups.routes(r)
 
 				r.Post("/users", users.Create)
 				r.Put("/users/{id}", users.Update)
@@ -167,6 +203,10 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Delete("/chores/{id}", chores.Delete)
 
 				r.Get("/chores/{id}/schedules", chores.ListSchedules)
+				r.Get("/chores/{id}/family-plans", chores.FamilyPlans)
+				r.Post("/chores/{id}/family-plans", chores.CreateFamilyPlan)
+				r.Delete("/chores/{id}/family-plans/{planID}", chores.RetireFamilyPlan)
+				r.Get("/family/task-reviews", chores.FamilyTaskReviews)
 				r.Post("/chores/{id}/schedules", chores.CreateSchedule)
 				r.Delete("/chores/{id}/schedules/{scheduleID}", chores.DeleteSchedule)
 				r.Get("/schedules", chores.ListAllSchedules)
@@ -181,6 +221,7 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Delete("/triggers/{id}", triggers.Delete)
 
 				// Settings
+				r.Put("/admin/family/preferences", admin.SaveFamilyPreferences)
 				r.Get("/admin/settings/{key}", admin.GetSetting)
 				r.Put("/admin/settings/{key}", admin.SetSetting)
 
@@ -225,8 +266,10 @@ func NewRouter(s *store.Store, dispatcher *webhook.Dispatcher, auth Auth) (*chi.
 				r.Post("/admin/streak-rewards", streaks.CreateReward)
 				r.Delete("/admin/streak-rewards/{id}", streaks.DeleteReward)
 
-				// Config export
+				// Configuration transfer
 				r.Get("/admin/export-config", admin.ExportConfig)
+				r.Post("/admin/import-config/preview", admin.PreviewConfigImport)
+				r.Post("/admin/import-config/confirm", admin.ConfirmConfigImport)
 
 				// Reports
 				r.Get("/admin/reports", reports.GetReports)

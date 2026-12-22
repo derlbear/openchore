@@ -1,230 +1,47 @@
 package config
 
 import (
-	"context"
 	"errors"
 	"fmt"
-	"log"
+	"io"
 	"os"
-	"strconv"
 
-	"golang.org/x/crypto/bcrypt"
 	"gopkg.in/yaml.v3"
 
 	"github.com/liftedkilt/openchore/internal/model"
-	"github.com/liftedkilt/openchore/internal/store"
 )
 
-// Load reads and parses a YAML config file. Returns nil, nil if the file does not exist.
+// Load reads a bounded YAML file. A missing file leaves startup defaults intact.
 func Load(path string) (*Config, error) {
-	data, err := os.ReadFile(path)
+	file, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
 	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
-		}
 		return nil, fmt.Errorf("reading config file: %w", err)
 	}
-
-	var cfg Config
-	if err := yaml.Unmarshal(data, &cfg); err != nil {
-		return nil, fmt.Errorf("parsing config file: %w", err)
-	}
-	return &cfg, nil
-}
-
-// Apply writes the config to the database. It is idempotent: if any users already
-// exist in the database, the entire operation is skipped.
-func Apply(ctx context.Context, s *store.Store, cfg *Config) error {
-	users, err := s.ListUsers(ctx)
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, MaxYAMLBytes+1))
 	if err != nil {
-		return fmt.Errorf("checking existing users: %w", err)
+		return nil, fmt.Errorf("reading config file: %w", err)
 	}
-	if len(users) > 0 {
-		log.Println("config: database already populated, skipping")
-		return nil
+	if len(data) > MaxYAMLBytes {
+		return nil, fieldError("yaml", "too_large")
 	}
-
-	log.Println("config: applying configuration to empty database")
-
-	// 1. Create users, build name→ID map
-	nameToID := make(map[string]int64, len(cfg.Users))
-	for _, u := range cfg.Users {
-		theme, ok := normalizeTheme(u.Theme)
-		if !ok {
-			return fmt.Errorf("user %q: unknown theme %q", u.Name, u.Theme)
-		}
-		if u.Color != "" && !model.ValidPersonColor(u.Color) {
-			return fmt.Errorf("user %q: unknown color %q", u.Name, u.Color)
-		}
-		user := &model.User{
-			Name:      u.Name,
-			Role:      u.Role,
-			Theme:     theme,
-			Color:     u.Color,
-			AvatarURL: u.Avatar,
-		}
-		if u.Pin != "" {
-			if !validPin(u.Pin) {
-				return fmt.Errorf("user %q: pin must be 4-8 digits", u.Name)
-			}
-			hash, err := bcrypt.GenerateFromPassword([]byte(u.Pin), bcrypt.DefaultCost)
-			if err != nil {
-				return fmt.Errorf("hashing pin for %q: %w", u.Name, err)
-			}
-			user.PinHash = string(hash)
-			user.PinLength = len(u.Pin)
-		}
-		if u.Age > 0 {
-			age := u.Age
-			user.Age = &age
-		}
-		if err := s.CreateUser(ctx, user); err != nil {
-			return fmt.Errorf("creating user %q: %w", u.Name, err)
-		}
-		nameToID[u.Name] = user.ID
-		log.Printf("config: created user %q (id=%d)", u.Name, user.ID)
+	// Startup historically allows extra keys and empty files. The interactive
+	// importer uses Parse's stricter schema for administrator-supplied files.
+	var doc yaml.Node
+	if err := yaml.Unmarshal(data, &doc); err != nil {
+		return nil, fieldError("yaml", "syntax")
 	}
-
-	// 2. Apply settings
-	for key, value := range cfg.Settings {
-		v := value
-		if key == "admin_passcode" {
-			hash, err := bcrypt.GenerateFromPassword([]byte(value), bcrypt.DefaultCost)
-			if err != nil {
-				return fmt.Errorf("hashing admin passcode: %w", err)
-			}
-			v = string(hash)
-		}
-		if err := s.SetSetting(ctx, key, v); err != nil {
-			return fmt.Errorf("setting %q: %w", key, err)
+	cfg := &Config{}
+	if len(doc.Content) > 0 {
+		cfg.document = doc.Content[0]
+		if err := cfg.document.Decode(cfg); err != nil {
+			return nil, fieldError("yaml", "type")
 		}
 	}
-
-	// 3. Create chores and their schedules
-	for _, c := range cfg.Chores {
-		chore := &model.Chore{
-			Title:              c.Title,
-			Icon:               c.Icon,
-			Category:           c.Category,
-			PointsValue:        c.Points,
-			MissedPenaltyValue: c.MissedPenalty,
-			RequiresApproval:   c.RequiresApproval,
-			RequiresPhoto:      c.RequiresPhoto,
-			PhotoSource:        c.PhotoSource,
-			AutoComplete:       c.AutoComplete,
-		}
-		// Find admin user for created_by
-		for _, u := range cfg.Users {
-			if u.Role == "admin" {
-				chore.CreatedBy = nameToID[u.Name]
-				break
-			}
-		}
-		if err := s.CreateChore(ctx, chore); err != nil {
-			return fmt.Errorf("creating chore %q: %w", c.Title, err)
-		}
-		log.Printf("config: created chore %q (id=%d)", c.Title, chore.ID)
-
-		for _, sc := range c.Schedules {
-			userID, ok := nameToID[sc.AssignTo]
-			if !ok {
-				return fmt.Errorf("chore %q: schedule references unknown user %q", c.Title, sc.AssignTo)
-			}
-
-			days := ExpandDays(sc.Days)
-			if len(days) == 0 {
-				// No days specified — create a single unscheduled entry
-				days = []int{-1}
-			}
-
-			multiplier := sc.PointsMultiplier
-			if multiplier == 0 {
-				multiplier = 1.0
-			}
-
-			for _, dow := range days {
-				schedule := &model.ChoreSchedule{
-					ChoreID:            chore.ID,
-					AssignedTo:         userID,
-					AssignmentType:     "individual",
-					PointsMultiplier:   multiplier,
-					AvailableAt:        nilStr(sc.AvailableAt),
-					DueBy:              nilStr(sc.DueBy),
-					ExpiryPenalty:      sc.Expiry,
-					ExpiryPenaltyValue: sc.ExpiryPoints,
-				}
-				if dow >= 0 {
-					d := dow
-					schedule.DayOfWeek = &d
-				}
-				if err := s.CreateSchedule(ctx, schedule); err != nil {
-					return fmt.Errorf("creating schedule for chore %q, user %q, day %d: %w", c.Title, sc.AssignTo, dow, err)
-				}
-			}
-		}
-	}
-
-	// 4. Create rewards
-	for _, r := range cfg.Rewards {
-		reward := &model.Reward{
-			Name:   r.Name,
-			Icon:   r.Icon,
-			Cost:   r.Cost,
-			Active: true,
-		}
-		if r.Stock != 0 {
-			stock := r.Stock
-			reward.Stock = &stock
-		}
-		// Find admin user for created_by
-		for _, u := range cfg.Users {
-			if u.Role == "admin" {
-				reward.CreatedBy = nameToID[u.Name]
-				break
-			}
-		}
-		if err := s.CreateReward(ctx, reward); err != nil {
-			return fmt.Errorf("creating reward %q: %w", r.Name, err)
-		}
-		log.Printf("config: created reward %q (id=%d)", r.Name, reward.ID)
-	}
-
-	// 5. Create streak rewards
-	for _, sr := range cfg.StreakRewards {
-		streakReward := &model.StreakReward{
-			StreakDays:  sr.Days,
-			BonusPoints: sr.BonusPoints,
-			Label:       sr.Label,
-		}
-		if err := s.CreateStreakReward(ctx, streakReward); err != nil {
-			return fmt.Errorf("creating streak reward %q: %w", sr.Label, err)
-		}
-		log.Printf("config: created streak reward %q", sr.Label)
-	}
-
-	// 6. Apply AI settings (if provided)
-	if cfg.AI != nil {
-		aiSettings := map[string]string{
-			"ai_photo_review":   strconv.FormatBool(cfg.AI.PhotoReview),
-			"ai_auto_approve":   strconv.FormatBool(cfg.AI.AutoApprove),
-			"ai_weekly_summary": strconv.FormatBool(cfg.AI.WeeklySummary),
-		}
-		if cfg.AI.AutoApproveThreshold > 0 {
-			aiSettings["ai_auto_approve_threshold"] = fmt.Sprintf("%.2f", cfg.AI.AutoApproveThreshold)
-		}
-		if cfg.AI.TTSVoice != "" {
-			aiSettings["tts_voice"] = cfg.AI.TTSVoice
-		}
-		for k, v := range aiSettings {
-			if err := s.SetSetting(ctx, k, v); err != nil {
-				return fmt.Errorf("setting AI config %q: %w", k, err)
-			}
-		}
-		log.Println("config: AI settings applied")
-	}
-
-	log.Println("config: configuration applied successfully")
-	return nil
+	return cfg, nil
 }
 
 // legacyThemes maps pre-redesign theme names to skins.
@@ -245,13 +62,6 @@ func normalizeTheme(t string) (string, bool) {
 		return mapped, true
 	}
 	return "", false
-}
-
-func nilStr(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 // validPin mirrors the API's PIN format rule: 4-8 numeric digits.

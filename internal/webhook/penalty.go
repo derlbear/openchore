@@ -2,6 +2,7 @@ package webhook
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 
@@ -60,7 +61,17 @@ func (pc *DecayChecker) check(ctx context.Context) {
 			continue
 		}
 
+		closedFamilyDay := false
 		for _, c := range chores {
+			if c.FamilyTask != nil {
+				if !closedFamilyDay && c.FamilyTask.End == yesterday && model.CountsTowardDay(c.Category) {
+					closedFamilyDay = true
+					if err := pc.store.CloseFamilyTaskDay(ctx, u.ID, yesterday); err != nil {
+						log.Printf("penalty-checker: could not close family task day: %v", err)
+					}
+				}
+				continue
+			}
 			// Penalize any non-bonus chore (required or core) that wasn't
 			// completed and has a configured missed-penalty value. Bonus and
 			// optional chores never incur a missed-chore penalty.
@@ -76,7 +87,11 @@ func (pc *DecayChecker) check(ctx context.Context) {
 					continue
 				}
 
-				if err := pc.store.DebitMissedChore(ctx, u.ID, c.ScheduleID, c.MissedPenaltyValue, yesterday); err != nil {
+				err = pc.store.DebitMissedChore(ctx, u.ID, c.ScheduleID, c.MissedPenaltyValue, yesterday)
+				if errors.Is(err, store.ErrVacationInactive) {
+					continue
+				}
+				if err != nil {
 					log.Printf("penalty-checker: failed to debit penalty for user %d, schedule %d: %v", u.ID, c.ScheduleID, err)
 					continue
 				}

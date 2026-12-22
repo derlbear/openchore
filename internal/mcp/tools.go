@@ -140,12 +140,39 @@ func allTools() []*Tool {
 			"view": enum("daily (default) or weekly.", "daily", "weekly"),
 			"date": str("YYYY-MM-DD, default today."),
 		}})
+	add(endpoint{name: "list_family_task_plans", title: "List flexible and shared chore plans", readOnly: true,
+		desc:   "List advanced schedules and per-child prices for a chore.",
+		method: http.MethodGet, path: "/chores/{id}/family-plans", props: map[string]any{"id": integer("Chore id.")}})
+	add(endpoint{name: "create_family_task_plan", title: "Assign a flexible or shared chore",
+		desc:   "Create a plan whose offsets start on Monday. For example, weeks=1, first_day=4, last_day=6 means Friday to Sunday. Use weeks=0 for every day.",
+		method: http.MethodPost, path: "/chores/{id}/family-plans", required: []string{"mode", "weeks", "first_day", "last_day", "target", "members"},
+		props: map[string]any{"id": integer("Chore id."), "mode": enum("Assignment mode.", "individual", "fcfs", "joint"),
+			"anchor":      str("Monday that anchors the cycle (YYYY-MM-DD), defaults to this Monday."),
+			"active_from": str("First date the assignment can appear (YYYY-MM-DD), defaults to today."),
+			"weeks":       integer("Weeks in a cycle, 0 for daily."), "first_day": integer("Start offset, Monday is 0."),
+			"last_day": integer("Inclusive end offset."), "target": integer("Required completions per window."),
+			"members": map[string]any{"type": "array", "items": map[string]any{"type": "object", "required": []string{"user_id", "points"},
+				"properties": map[string]any{"user_id": integer("Child id."), "points": integer("Points per completion.")}}}}})
+	add(endpoint{name: "retire_family_task_plan", title: "Retire a flexible or shared assignment",
+		desc:   "End the assignment after its current window and keep its history.",
+		method: http.MethodDelete, path: "/chores/{id}/family-plans/{plan_id}", props: map[string]any{"id": integer("Chore id."), "plan_id": integer("Plan id.")}})
+	add(endpoint{name: "list_family_task_reviews", title: "Review flexible and shared work", readOnly: true,
+		desc:   "Get pending and recent shared or flexible attempts with per-child participation.",
+		method: http.MethodGet, path: "/family/task-reviews"})
+	add(endpoint{name: "act_on_family_task", title: "Record or review a flexible or shared chore",
+		desc:   "Use the schedule id, window_start and next_slot from get_person_chores for submit. Other actions use attempt_id from the review list. An administrator may confirm all eligible participants with approve.",
+		method: http.MethodPost, path: "/family/tasks/{schedule_id}/action", required: []string{"action", "window_start"},
+		props: map[string]any{"schedule_id": integer("Participant schedule id."),
+			"action": enum("Task action.", "submit", "confirm", "approve", "reject", "exclude", "include", "undo", "excuse", "unexcuse"),
+			"date":   str("YYYY-MM-DD, defaults to today."), "window_start": str("Window start date from the task or review."),
+			"slot": integer("The task's next_slot for submit."), "attempt_id": integer("Existing attempt to review."),
+			"member_id": integer("Child to include or exclude."), "photo_url": str("Existing local photo upload, when required.")}})
 	add(endpoint{name: "complete_chore", title: "Mark a chore done", safe: true,
 		desc:   "Tick off a chore for its assignee (by schedule_id from get_person_chores). Points go to the assignee; a parent doesn't need a photo.",
 		method: http.MethodPost, path: "/schedules/{schedule_id}/complete",
 		props: map[string]any{
 			"schedule_id":     integer("Schedule id."),
-			"completion_date": str("YYYY-MM-DD, default today."),
+			"completion_date": str("YYYY-MM-DD, default today. Past dates follow the household's backdating rules. Future dates are rejected."),
 			"skip_photo":      boolean("Finish a photo chore without a photo (it then waits for approval)."),
 		}})
 	add(endpoint{name: "uncomplete_chore", title: "Undo a completion",
@@ -445,13 +472,24 @@ func allTools() []*Tool {
 		desc:   "Read a setting. Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice.",
 		method: http.MethodGet, path: "/admin/settings/{key}", props: map[string]any{"key": str("Setting key.")}})
 	add(endpoint{name: "set_setting", title: "Change a setting",
-		desc:   "Change a setting (values are strings, e.g. \"true\"). Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice.",
+		desc:   "Change a setting (values are strings, e.g. \"true\"). Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice, family_pet_mode (classic, separate, or progress), family_vacation (JSON object with periods of start/end dates and rules keyed by chore ID: always, regular or vacation).",
 		method: http.MethodPut, path: "/admin/settings/{key}", required: []string{"value"},
 		props: map[string]any{"key": str("Setting key."), "value": str("New value.")}})
+	add(endpoint{name: "get_family_tablet_preferences", title: "Read family tablet preferences", readOnly: true,
+		desc:   "Read the children's inactivity timeout and the household's light and dark mode.",
+		method: http.MethodGet, path: "/family/preferences"})
+	add(endpoint{name: "set_family_tablet_preferences", title: "Change family tablet preferences",
+		desc:   "Set the children's inactivity timeout and the household's light and dark mode. Both values are required. Read the current preferences first if changing only one.",
+		method: http.MethodPut, path: "/admin/family/preferences", required: []string{"idle_seconds", "color_mode"},
+		props: map[string]any{
+			"idle_seconds":  map[string]any{"type": "integer", "enum": []int{0, 15, 20, 30, 60, 120, 300}, "description": "Seconds before a child is signed out. Zero disables automatic sign-out."},
+			"color_mode":    enum("auto keeps the original appearance; system follows the device; time follows the time of day.", "auto", "light", "dark", "system", "time"),
+			"backdate_days": map[string]any{"type": "integer", "enum": []int{0, 1, 2, 3, 7}, "description": "Days children can backdate chores. Zero disables backdating for children."},
+		}})
 	add(endpoint{name: "export_config", title: "Export configuration", readOnly: true,
-		desc:   "The household's setup as config.yaml text: a readable backup of people, chores, schedules, rewards and settings.",
+		desc:   "The household's setup as config.yaml text, including people, chores, schedules, rewards, farm and tablet settings.",
 		method: http.MethodGet, path: "/admin/export-config", query: []string{"sections"},
-		props: map[string]any{"sections": str("Comma-separated subset of users,chores,rewards,streak_rewards,settings.")}})
+		props: map[string]any{"sections": str("Comma-separated subset of users,chores,rewards,streak_rewards,farm,settings.")}})
 
 	// ---- Integrations: webhooks and API tokens ----
 	add(endpoint{name: "list_webhooks", title: "List webhooks", readOnly: true,

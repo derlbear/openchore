@@ -596,6 +596,21 @@ func TestMCPRejectsCrossOriginCookie(t *testing.T) {
 // used by some tool or listed here with the reason it isn't.
 func TestMCPCoversAPI(t *testing.T) {
 	notTools := map[string]string{
+		"GET /backup/download":              "confidential archive requires an administrator session",
+		"GET /backup/saved":                 "backup administration requires an administrator session",
+		"POST /backup/saved":                "backup creation requires an administrator session",
+		"GET /backup/saved/{}":              "confidential archive requires an administrator session",
+		"POST /backup/saved/{}/preview":     "restore preview requires an administrator session",
+		"DELETE /backup/saved/{}":           "backup deletion requires an administrator session",
+		"GET /backup/schedule":              "backup administration requires an administrator session",
+		"PUT /backup/schedule":              "backup administration requires an administrator session",
+		"POST /backup/preview":              "archive validation requires an administrator session",
+		"POST /backup/confirm":              "restore requires an administrator session and explicit confirmation",
+		"POST /setup/restore/preview":       "initial setup only, requires a binary upload",
+		"POST /setup/restore/confirm":       "initial setup only, requires preview and explicit confirmation",
+		"GET /backup/status":                "restore status is bound to an opaque operation ID",
+		"POST /admin/import-config/preview": "interactive configuration transfer requires an administrator session",
+		"POST /admin/import-config/confirm": "requires an administrator session and confirmation of an exact preview",
 		// Signing in is a browser flow; the MCP connection uses an API token.
 		"POST /auth/login": "sign-in", "POST /auth/logout": "sign-in", "POST /auth/logout-everywhere": "sign-in",
 		"GET /auth/providers": "sign-in", "GET /auth/options": "sign-in",
@@ -611,6 +626,7 @@ func TestMCPCoversAPI(t *testing.T) {
 		"GET /me/chores":         "kid action", "POST /me/chores": "kid action", "PUT /me/chores/{}": "kid action", "DELETE /me/chores/{}": "kid action",
 		"GET /rewards": "kid's reward list; list_rewards shows all",
 		"GET /me/pet":  "kid action", "POST /me/pet": "kid action", "PATCH /me/pet": "kid action",
+		"GET /me/pet-points": "the signed-in child's wallet; API tokens have no child profile",
 		// Self-service copies of fields update_person sets.
 		"PUT /users/{}/theme": "update_person", "PUT /users/{}/avatar": "update_person", "PUT /users/{}/color": "update_person",
 		"PUT /users/{}/line-color":    "only settable by that person",
@@ -664,6 +680,31 @@ func TestMCPCoversAPI(t *testing.T) {
 	}
 	for _, s := range stale {
 		t.Errorf("a tool covers %s, which isn't a route", s)
+	}
+}
+
+func TestMCPFamilyTabletPreferences(t *testing.T) {
+	t.Chdir(t.TempDir())
+	env := setupMCP(t)
+	kid := env.createChild(t, "Child")
+	const read = "get_family_tablet_preferences"
+	const write = "set_family_tablet_preferences"
+	before := env.mustTool(t, read, nil)
+	if before["idle_seconds"] != float64(300) || before["color_mode"] != "auto" {
+		t.Fatalf("unexpected defaults: %v", before)
+	}
+	args := map[string]any{"idle_seconds": 20, "color_mode": "system"}
+	env.expectStatus(t, "POST", "/api/mcp", map[string]any{
+		"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+		"params": map[string]any{"name": write, "arguments": args},
+	}, childHeaders(kid), http.StatusForbidden).Body.Close()
+	if _, isErr := env.callTool(t, adminHeaders(), write, map[string]any{"idle_seconds": 25, "color_mode": "system"}); !isErr {
+		t.Fatal("an unsupported timeout was accepted")
+	}
+	env.mustTool(t, write, args)
+	after := env.mustTool(t, read, nil)
+	if after["idle_seconds"] != float64(20) || after["color_mode"] != "system" {
+		t.Fatalf("unexpected saved preferences: %v", after)
 	}
 }
 

@@ -107,6 +107,9 @@ func (pdc *PointsDecayChecker) check(ctx context.Context) {
 		nonBonusCount := 0
 		var missedTitles []string
 		for _, c := range chores {
+			if c.FamilyTask != nil && (c.FamilyTask.End != yesterday || c.FamilyTask.AttemptID != 0) {
+				continue
+			}
 			if !model.CountsTowardDay(c.Category) {
 				continue
 			}
@@ -132,7 +135,7 @@ func (pdc *PointsDecayChecker) check(ctx context.Context) {
 		// never redeem, and cherry-pick which chores to do. The store clamps
 		// the debit so it can never push the balance negative.
 		note := fmt.Sprintf("Points decay for %s — missed: %s", yesterday, strings.Join(missedTitles, ", "))
-		debit, clawbacks, err := pdc.store.DebitDecayWithClawback(ctx, cfg.UserID, cfg.DecayRate, yesterday, note)
+		debit, clawbacks, err := pdc.store.DebitMissedDayDecay(ctx, cfg.UserID, cfg.DecayRate, yesterday, note)
 		switch {
 		case errors.Is(err, store.ErrDecayAlreadyApplied):
 			// This date was already debited — fall through to update

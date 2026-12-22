@@ -7,8 +7,28 @@
 
 @media (min-width: 960px) {
   .columns {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(12rem, 1fr) minmax(0, 4fr);
   }
+  .columns .menu {
+    display: grid;
+  }
+}
+
+.menu {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.menu button {
+  justify-content: flex-start;
+  gap: var(--space-2);
+}
+
+.menu button[aria-current] {
+  background: var(--surface-sunk);
+  color: var(--ink);
+  font-weight: 700;
 }
 
 .rangeRow {

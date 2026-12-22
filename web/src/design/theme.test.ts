@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveSkin, resolveHouseTheme, isScheduledDark, msUntilNextMinute, salutationFor } from './theme';
+import { alternateSkinPalette, resolveSkin, resolveHouseTheme, isScheduledDark, msUntilNextMinute, salutationFor } from './theme';
 
 const at = (h: number, m: number, s = 0) => new Date(2026, 8, 24, h, m, s);
 
@@ -62,6 +62,18 @@ describe('House schedule', () => {
   it('follows the system setting on personal devices', () => {
     expect(resolveHouseTheme({ mode: 'auto', persistent: true, prefersDark: true, now: at(12, 0) })).toBe('house-dark');
     expect(resolveHouseTheme({ mode: 'auto', persistent: true, prefersDark: false, now: at(22, 0) })).toBe('house');
+  });
+
+  it('lets the household choose the device setting or the clock independently of the session', () => {
+    expect(resolveHouseTheme({ mode: 'system', prefersDark: true, now: at(12, 0) })).toBe('house-dark');
+    expect(resolveHouseTheme({ mode: 'time', persistent: true, prefersDark: false, now: at(22, 0) })).toBe('house-dark');
+  });
+
+  it('only replaces the palette of a personal skin if the household requests the opposite brightness', () => {
+    expect(alternateSkinPalette('tint', 'auto', 'house')).toBeUndefined();
+    expect(alternateSkinPalette('tint', 'light', 'house')).toBe('house');
+    expect(alternateSkinPalette('blocks', 'dark', 'house-dark')).toBe('house-dark');
+    expect(alternateSkinPalette('sunroom', 'system', 'house')).toBeUndefined();
   });
 
   it('re-evaluates on the next minute', () => {

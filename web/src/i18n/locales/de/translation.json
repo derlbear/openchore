@@ -1,4 +1,163 @@
 {
+  "familyTasks": {
+    "plans": "Flexible und gemeinsame Zeitpläne",
+    "add": "Zeitraum oder Gemeinschaftsaufgabe hinzufügen",
+    "close": "Schließen",
+    "assignment": "Zuweisungsart",
+    "modes": {
+      "individual": "Individuell",
+      "fcfs": "Wer zuerst kommt",
+      "joint": "Gemeinsam"
+    },
+    "repeat": "Wiederholung",
+    "daily": "Täglich",
+    "weeks_one": "Jede Woche",
+    "weeks_other": "Alle {{count}} Wochen",
+    "weekday": "Woche {{week}} · {{weekday}}",
+    "anchor": "Montag der ersten Wiederholungswoche (optional)",
+    "activeFrom": "Aktiv ab (optional, sonst heute)",
+    "first": "Erster erlaubter Tag",
+    "last": "Letzter erlaubter Tag",
+    "target": "Erforderliche Erledigungen",
+    "targetValue_one": "{{count}} Erledigung",
+    "targetValue_other": "{{count}} Erledigungen",
+    "members": "Teilnehmende Kinder und Punkte pro Erledigung",
+    "points": "Punkte",
+    "save": "Zeitplan speichern",
+    "retire": "Zeitplan beenden",
+    "retired": "Endet ab {{date}}",
+    "retireConfirm": "Diesen Zeitplan nach dem aktuellen Zeitraum beenden?",
+    "error": "Die Änderung konnte nicht gespeichert werden. Prüfe Zeitplan, Teilnehmer und aktuellen Fortschritt.",
+    "progress": "{{done}} von {{target}} erledigt",
+    "deadline": "Bis {{date}}",
+    "awaitingApproval": "Wartet auf Elternfreigabe",
+    "confirmedCount": "{{done}} von {{target}} bestätigt",
+    "confirm": "Meine Mitarbeit bestätigen",
+    "directPhoto": "Nimm das Foto auf diesem Gerät auf oder wähle es hier aus.",
+    "reviews": "Flexible und gemeinsame Erledigungen",
+    "review": {
+      "approved": "Freigegeben",
+      "approval": "Wartet auf Freigabe",
+      "waiting": "Wartet auf Bestätigung",
+      "rejected": "Abgelehnt",
+      "withdrawn": "Zurückgenommen"
+    },
+    "member": {
+      "waiting": "Offen",
+      "confirmed": "Bestätigt",
+      "excluded": "Ausgenommen"
+    },
+    "photo": "Foto ansehen",
+    "include": "Teilnahme bestätigen",
+    "confirmMember": "Mitarbeit bestätigen",
+    "exclude": "Teilnahme ausnehmen",
+    "approve": "Teilnahme und Erledigung bestätigen",
+    "reject": "Ablehnen",
+    "undo": "Erledigung zurücknehmen",
+    "undoConfirm": "Diese Erledigung und alle zugehörigen Punktebuchungen zurücknehmen?"
+  },
+  "settingsNavigation": {
+    "label": "Einstellungsbereiche",
+    "general": "Allgemein",
+    "tablet": "Tablet & Darstellung",
+    "tasks": "Aufgaben",
+    "farm": "Bauernhof",
+    "integrations": "Integrationen",
+    "config": "Konfiguration",
+    "backup": "Datensicherung"
+  },
+  "vacation": {
+    "title": "Ferienplan",
+    "description": "Lege Ferienzeiten fest und wähle, welche Aufgaben in dieser Zeit gelten. Anfangs- und Enddatum zählen mit.",
+    "start": "Erster Ferientag",
+    "end": "Letzter Ferientag",
+    "add": "Ferienzeit hinzufügen",
+    "remove": "Zeitraum entfernen",
+    "tasks": "Aufgaben zuordnen",
+    "mode": {
+      "always": "Immer",
+      "regular": "Nur außerhalb der Ferien",
+      "vacation": "Nur in den Ferien"
+    },
+    "saved": "Ferienplan gespeichert.",
+    "loadFailed": "Der Ferienplan konnte nicht geladen werden.",
+    "saveFailed": "Der Ferienplan konnte nicht gespeichert werden."
+  },
+  "mobileApp": {
+    "title": "OpenChore auf dem Handy",
+    "install": "Als App installieren",
+    "instructions": "Öffne den Link im Heim-WLAN in Chrome. Wähle im Menü „Zum Startbildschirm hinzufügen“. Die App startet bei der Profilauswahl.",
+    "httpsHelp": "Für die App-Installation wird eine HTTPS-Adresse benötigt, deren Zertifikat das Handy akzeptiert. Über HTTP kann Chrome eine Verknüpfung anbieten.",
+    "showQR": "QR-Code anzeigen",
+    "hideQR": "QR-Code ausblenden",
+    "qrLabel": "QR-Code zur OpenChore-Profilauswahl",
+    "connectionLost": "OpenChore ist gerade nicht erreichbar. Prüfe dein Heim-WLAN.",
+    "retry": "Erneut versuchen",
+    "overview": {
+      "title": "Familie im Überblick",
+      "pending": "Offene Freigaben und Bestätigungen",
+      "backdated": "Aufgaben mit Nachtrag am angezeigten Tag",
+      "backup": "Letzte gespeicherte Sicherung",
+      "loading": "Wird geladen …",
+      "unavailable": "Nicht verfügbar",
+      "noBackup": "Noch keine Sicherung"
+    }
+  },
+  "backup": {
+    "title": "Datensicherung & Wiederherstellung",
+    "confidential": "Backups enthalten vertrauliche Familiendaten, Fotos und PIN-Hashes. Bewahre die ZIP-Dateien geschützt auf.",
+    "saveNow": "Jetzt sichern",
+    "manualSaved": "Die manuelle Sicherung wurde gespeichert.",
+    "downloadSaved": "Herunterladen",
+    "downloadNamed": "{{name}} herunterladen",
+    "restoreSaved": "Wiederherstellen",
+    "restoreNamed": "{{name}} wiederherstellen",
+    "deleteNamed": "{{name}} löschen",
+    "size": "{{size}} {{unit}}",
+    "kinds": {
+      "automatic": "Automatisch",
+      "manual": "Manuell",
+      "before-restore": "Automatisch vor Wiederherstellung"
+    },
+    "restore": "Vorhandenes Backup wiederherstellen",
+    "file": "ZIP-Backup auswählen",
+    "preview": "Backup prüfen",
+    "created": "Erstellt am {{date}} · OpenChore {{version}}",
+    "counts": "{{users}} Profile · {{chores}} Aufgaben · {{completions}} Erledigungen",
+    "schema": "Datenbankschema {{upstream}} · Family Edition {{family}}",
+    "replace": "Die Wiederherstellung ersetzt die aktuelle Datenbank und Medien. OpenChore sichert zuerst den aktuellen Stand. Danach ist eine erneute Anmeldung erforderlich.",
+    "confirm": "Wiederherstellung bestätigen",
+    "working": "Wird verarbeitet …",
+    "restarting": "OpenChore stellt das Backup wieder her und startet neu …",
+    "automatic": "Automatische Sicherungen",
+    "frequency": "Häufigkeit",
+    "frequencies": {
+      "off": "Deaktiviert",
+      "daily": "Täglich",
+      "weekly": "Wöchentlich (montags)"
+    },
+    "time": "Uhrzeit des Servers",
+    "retention": "Aufbewahrung automatischer Sicherungen in Tagen",
+    "save": "Speichern",
+    "saved": "Sicherungsplan gespeichert.",
+    "stored": "Gespeicherte Sicherungen",
+    "empty": "Es sind noch keine Sicherungen gespeichert.",
+    "delete": "Löschen",
+    "deleteConfirm": "Soll die Sicherung {{name}} dauerhaft gelöscht werden?",
+    "errors": {
+      "error": "Der Sicherungsvorgang konnte nicht abgeschlossen werden.",
+      "limit": "Das Backup überschreitet die zulässige Größe.",
+      "archive": "Das Backup ist beschädigt oder enthält nicht unterstützte Daten.",
+      "version": "Diese Backup- oder Datenbankversion ist mit diesem Server nicht kompatibel.",
+      "busy": "Es läuft bereits ein Sicherungs- oder Wiederherstellungsvorgang.",
+      "preview": "Prüfe das Backup erneut, bevor du die Wiederherstellung bestätigst.",
+      "not_empty": "Die Einrichtung kann nur auf einer leeren Installation aus einem Backup wiederhergestellt werden.",
+      "missing": "Die Sicherung wurde nicht gefunden.",
+      "schedule": "Prüfe Uhrzeit und Aufbewahrungsdauer.",
+      "failed": "Die Wiederherstellung ist fehlgeschlagen. Der vorherige Stand ist verfügbar.",
+      "waiting": "Der Server meldet noch kein Ergebnis. Warte auf den Neustart und öffne OpenChore danach erneut."
+    }
+  },
   "admin": {
     "activityTab": {
       "empty": "Noch keine Aktivitäten",
@@ -267,19 +426,72 @@
       "ttsRegeneratedLabel": "Neu generiert"
     },
     "exportConfig": {
-      "descriptionAfter": " mit dem aktuellen Stand der Datenbank herunter, um einen neuen Server einzurichten.",
-      "descriptionBefore": "Lade eine ",
+      "description": "Wähle die Bereiche für Import oder Export. Die YAML-Datei enthält die Einrichtung. Für eine vollständige Wiederherstellung benötigst du die Datenbanksicherung.",
+      "title": "Konfiguration importieren & exportieren",
       "download": "config.yaml herunterladen",
       "exporting": "Wird exportiert …",
       "sections": {
+        "users": "Benutzer und Profile",
         "chores": "Aufgaben und Zeitpläne",
         "rewards": "Belohnungen",
-        "settings": "Einstellungen",
-        "streak_rewards": "Streak-Meilensteine",
-        "users": "Personen"
+        "streak_rewards": "Serienboni",
+        "farm": "Bauernhof, Tieraktionen und Tierpreise",
+        "settings": "Allgemeine Einstellungen"
       },
-      "sectionsLabel": "Was soll enthalten sein?",
-      "title": "Konfiguration exportieren"
+      "sectionsLabel": "Bereiche",
+      "file": "YAML-Datei auswählen",
+      "paste": "Oder YAML-Text einfügen",
+      "mode": "Importmodus",
+      "modes": {
+        "update": "Vorhandene aktualisieren und fehlende hinzufügen",
+        "add": "Nur fehlende Einträge hinzufügen"
+      },
+      "preview": "Importvorschau prüfen",
+      "checking": "Wird geprüft …",
+      "confirm": "Import bestätigen und ausführen",
+      "importing": "Wird importiert …",
+      "success": "Die Konfiguration wurde importiert. Die Sicherung liegt neben der Datenbank.",
+      "backup": "Beim Bestätigen erstellt OpenChore eine lokale Datenbanksicherung.",
+      "count": "{{count}} {{status}}",
+      "status": {
+        "new": "Neu",
+        "changed": "Geändert",
+        "unchanged": "Unverändert",
+        "conflict": "Konflikte"
+      },
+      "errors": {
+        "too_large": "Die YAML-Datei darf höchstens 256 KiB groß sein.",
+        "syntax": "Der YAML-Text ist syntaktisch ungültig.",
+        "single_document": "Die Datei darf genau ein YAML-Dokument enthalten.",
+        "too_complex": "Die YAML-Datei enthält zu viele Felder oder Verschachtelungsebenen.",
+        "unsafe_yaml": "YAML-Anker, Aliasse und explizite Typ-Tags werden hier nicht unterstützt.",
+        "invalid_key": "Ungültiger Feldname.",
+        "duplicate_key": "Dieses Feld wurde mehrfach angegeben.",
+        "unknown_field": "Dieses Feld wird nicht unterstützt.",
+        "type": "Der Datentyp passt nicht zu diesem Feld.",
+        "invalid_value": "Der Wert ist für dieses Feld ungültig.",
+        "unknown_setting": "Diese Einstellung ist unbekannt.",
+        "unknown_theme": "Dieses Design ist unbekannt.",
+        "unknown_color": "Diese Profilfarbe ist unbekannt.",
+        "invalid_pin": "Eine neue PIN muss 4 bis 8 Ziffern haben.",
+        "protected_role": "Die Rolle eines vorhandenen Profils lässt sich hier nicht ändern.",
+        "admin_required": "Für diesen Eintrag muss ein Administratorprofil vorhanden sein.",
+        "missing_schedule_date": "Gib Wochentage, ein Datum oder eine Wiederholung an.",
+        "unknown_user": "Das zugewiesene Profil fehlt oder ist nicht eindeutig.",
+        "ambiguous_match": "Die Zuordnung ist mehrdeutig oder der Name ist bereits belegt.",
+        "missing_identity": "Die Export-ID verweist auf einen inzwischen entfernten Eintrag.",
+        "duplicate_entry": "Mehrere YAML-Einträge verweisen auf denselben Eintrag.",
+        "protected_schedule": "Die Aufgabe, das zugewiesene Profil oder die Gruppenzugehörigkeit des vorhandenen Zeitplans weicht ab.",
+        "protected_owner": "Das Profil, dem die vorhandene Aufgabe gehört, kann hier nicht gewechselt werden.",
+        "protected_reward": "Eine vorhandene normale Belohnung und eine Tieraktion können hier nicht ineinander umgewandelt werden.",
+        "invalid_existing": "Die bereits gespeicherte Einstellung ist ungültig.",
+        "startup_only": "Diese Einstellung wird nur über die Serverkonfiguration verwaltet.",
+        "stale_preview": "Die Vorschau ist nicht mehr aktuell. Prüfe den Import erneut.",
+        "backup_failed": "Die lokale Datenbanksicherung konnte nicht erstellt werden. Der Import wurde abgebrochen.",
+        "import_failed": "Die Konfiguration konnte nicht importiert werden.",
+        "invalid_request": "Die Anfrage konnte nicht gelesen werden.",
+        "export_failed": "Die Konfiguration konnte nicht exportiert werden."
+      }
     },
     "iconPicker": {
       "autoShort": "Auto",
@@ -327,6 +539,7 @@
       "toy": "Spielzeug"
     },
     "kidsStatusTab": {
+      "taskDate": "Aufgabendatum",
       "allDone": "Alles erledigt",
       "awaitingApproval_one": "{{count}} wartet auf Freigabe",
       "awaitingApproval_other": "{{count}} warten auf Freigabe",
@@ -457,6 +670,7 @@
       "petAction": {
         "none": "Keine Tier-Belohnung",
         "feed": "Füttern (viel Futter)",
+        "wash": "Waschen (mehr Freude)",
         "treat": "Leckerli (etwas Futter, viel Freude)",
         "play": "Spielen (viel Freude)",
         "accessory": "Accessoire",
@@ -1094,7 +1308,70 @@
       "yourColor": "Deine Farbe"
     }
   },
+  "petPoints": {
+    "mode": "Bauernhofmodus",
+    "modes": {
+      "classic": "Klassischer Punktemodus",
+      "separate": "Getrennte Tierpunkte",
+      "progress": "Fortschrittsmodus"
+    },
+    "help": "Kinder sammeln Tierpunkte für Aufgaben, die Punkte bringen, und geben sie für ihre Tiere aus.",
+    "title": "Tierpunktekonto",
+    "amount_one": "{{count}} Tierpunkt",
+    "amount_other": "{{count}} Tierpunkte",
+    "history": "Tierpunkteverlauf",
+    "empty": "Hier erscheinen deine ersten Tierpunkte.",
+    "insufficient": "Dafür brauchst du mehr Tierpunkte.",
+    "wash": "Mein Tier waschen",
+    "pausedGoal": "Für dein Tier sparst du jetzt Tierpunkte. Du kannst dieses alte Sparziel auflösen und die normalen Punkte zurückholen.",
+    "adoptLead": "Sammle Tierpunkte mit deinen Aufgaben und gib sie für die Pflege und das Zubehör deines Tiers aus.",
+    "reasons": {
+      "chore_credit": "Aufgabenpunkte erhalten",
+      "chore_undo": "Aufgabe zurückgenommen",
+      "chore_restore": "Aufgabe wiederhergestellt",
+      "chore_reversal": "Aufgabenpunkte zurückgebucht",
+      "redeem": "Für dein Tier ausgegeben",
+      "refund": "Tierpunkte erstattet"
+    }
+  },
+  "petAchievements": {
+    "setting": "Haustiere und Pflege ohne Belohnungspunkte",
+    "help": "Pflege ist kostenlos. Aufgaben schalten Zubehör und neue Tierarten frei. Fantasietiere gibt es nach einer Sieben-Tage-Serie oder einem Serienmeilenstein.",
+    "saved": "Haustiermodus gespeichert.",
+    "changed": "Ein Erwachsener hat den Haustiermodus geändert. Schau dir die Belohnung noch einmal an.",
+    "free": "Ohne Punkte",
+    "confirm": "Ohne Punkte einlösen",
+    "locked": "Noch gesperrt",
+    "tasks_one": "Erledige noch {{count}} Aufgabe, um das freizuschalten.",
+    "tasks_other": "Erledige noch {{count}} Aufgaben, um das freizuschalten.",
+    "streak_one": "Dir fehlt noch {{count}} Tag zur Sieben-Tage-Serie. Ein Serienmeilenstein schaltet das auch frei.",
+    "streak_other": "Dir fehlen noch {{count}} Tage zur Sieben-Tage-Serie. Ein Serienmeilenstein schaltet das auch frei."
+  },
+  "rewardLimits": {
+    "days": "Erlaubte Wochentage",
+    "noDays": "Ohne Auswahl ist jeder Tag erlaubt.",
+    "max_per_day": "Einlösungen pro Kind und Tag",
+    "max_per_week": "Einlösungen pro Kind und Woche",
+    "unlimited": "Unbegrenzt",
+    "saveFailed": "Belohnung konnte nicht gespeichert werden.",
+    "wait": "Warten",
+    "opens": "Das kannst du wieder am {{date}} einlösen."
+  },
+  "familyTablet": {
+    "title": "Familientablet",
+    "idle": "Kinder bei Inaktivität abmelden",
+    "backdate": "Nachtragszeitraum für Kinder",
+    "backdateDays_zero": "Deaktiviert",
+    "backdateDays_one": "{{count}} Tag",
+    "backdateDays_other": "{{count}} Tage",
+    "color": "Globaler Hell- und Dunkelmodus",
+    "saved": "Tablet-Einstellungen gespeichert.",
+    "saveFailed": "Tablet-Einstellungen konnten nicht gespeichert werden.",
+    "timeout": { "0": "Deaktiviert", "15": "15 Sekunden", "20": "20 Sekunden", "30": "30 Sekunden", "60": "1 Minute", "120": "2 Minuten", "300": "5 Minuten" },
+    "mode": { "auto": "Bisherige Darstellung", "light": "Immer hell", "dark": "Immer dunkel", "system": "Nach Systemeinstellung", "time": "Nach Tageszeit (dunkel 19:30–07:00 Uhr)" }
+  },
   "kid": {
+    "finish": "Fertig",
     "chore": {
       "about": "Etwa {{time}}",
       "before": "Bis {{time}}",
@@ -1112,6 +1389,8 @@
       "later": "Später heute",
       "left": "Noch {{time}}",
       "notDone": "Nicht erledigt",
+      "backdated": "Nachgetragen",
+      "markBackdated": "Für diesen Tag als erledigt markieren",
       "opensAt": "Ab {{time}}",
       "opensAtLabel": "Ab {{time}}",
       "opensIn": "In {{time}}",
@@ -1310,6 +1589,8 @@
       "dayEmpty": "{{day}}: nichts zu tun",
       "dayLabel": "{{day}}: {{done}} von {{total}} erledigt",
       "days": "Tage dieser Woche",
+      "previous": "Vorherige Woche",
+      "next": "Nächste Woche",
       "emptyText": "An dem Tag steht nichts auf der Liste.",
       "emptyTitle": "Ein freier Tag",
       "nextMilestone_one": "Noch {{count}} Tag bis {{label}} (+{{points}} Pkt.)",
@@ -1490,6 +1771,7 @@
         "joy": "{{sign}}{{count}} Freude",
         "line": {
           "feed": "{{name}} hat alles aufgefuttert!",
+          "wash": "{{name}} ist wieder sauber!",
           "treat": "{{name}} liebt das Leckerli!",
           "play": "{{name}} hatte so viel Spaß beim Spielen!",
           "accessory": "{{name}} sieht toll aus!",

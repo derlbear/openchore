@@ -39,8 +39,12 @@ type testEnv struct {
 
 func setupTest(t *testing.T) *testEnv {
 	t.Helper()
+	return setupTestDSN(t, ":memory:?_foreign_keys=on&_busy_timeout=5000")
+}
 
-	db, err := sql.Open("sqlite", ":memory:?_foreign_keys=on&_busy_timeout=5000")
+func setupTestDSN(t *testing.T, dsn string) *testEnv {
+	t.Helper()
+	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		t.Fatalf("failed to open db: %v", err)
 	}
@@ -60,6 +64,9 @@ func setupTest(t *testing.T) *testEnv {
 	}
 	if err := m.Up(); err != nil && err != migrate.ErrNoChange {
 		t.Fatalf("failed to run migrations: %v", err)
+	}
+	if err := migrations.UpFamily(db); err != nil {
+		t.Fatal(err)
 	}
 
 	s := store.New(db)
@@ -492,7 +499,7 @@ func TestTimeLockEnforcement(t *testing.T) {
 	// Try to complete — should be rejected due to time lock
 	resp = env.request(t, "POST", "/api/schedules/1/complete", map[string]any{
 		"completed_by":    2,
-		"completion_date": "2026-03-11",
+		"completion_date": time.Now().Format(model.DateFormat),
 	}, adminHeaders())
 	if resp.StatusCode != http.StatusUnprocessableEntity {
 		t.Fatalf("expected 422 for time-locked chore, got %d", resp.StatusCode)
@@ -529,7 +536,7 @@ func TestTimeLockAllowsWhenPast(t *testing.T) {
 	// Should succeed since 00:00 is always in the past
 	resp := env.request(t, "POST", "/api/schedules/1/complete", map[string]any{
 		"completed_by":    2,
-		"completion_date": "2026-03-11",
+		"completion_date": time.Now().Format(model.DateFormat),
 	}, adminHeaders())
 	if resp.StatusCode != http.StatusCreated {
 		t.Fatalf("expected 201 for past time lock, got %d", resp.StatusCode)

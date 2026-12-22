@@ -2,7 +2,7 @@
    Do not edit by hand: change tokens.json and run `npm run tokens`. */
 
 /* House */
-:root, [data-theme="house"] {
+:root, [data-theme="house"], [data-family-palette="house"] {
   --surface: #f5f3ef;
   --surface-raised: #ffffff;
   --surface-sunk: #e9e6e0;
@@ -55,7 +55,7 @@
 }
 
 /* House Dark */
-[data-theme="house-dark"] {
+[data-theme="house-dark"], [data-family-palette="house-dark"] {
   --surface: #1a1917;
   --surface-raised: #252420;
   --surface-sunk: #31302b;
@@ -108,7 +108,7 @@
 }
 
 /* Sunroom */
-[data-theme="sunroom"] {
+[data-theme="sunroom"]:not([data-family-palette]) {
   --surface: #fbf6ee;
   --surface-raised: #ffffff;
   --surface-sunk: #f2e9dc;
@@ -161,7 +161,7 @@
 }
 
 /* Blocks */
-[data-theme="blocks"] {
+[data-theme="blocks"]:not([data-family-palette]) {
   --surface: #ffffff;
   --surface-raised: #ffffff;
   --surface-sunk: #f4f2ec;
@@ -214,7 +214,7 @@
 }
 
 /* Tint */
-[data-theme="tint"] {
+[data-theme="tint"]:not([data-family-palette]) {
   --surface: #0d0e11;
   --surface-raised: #17191e;
   --surface-sunk: #272a31;

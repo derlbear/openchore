@@ -2,22 +2,25 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api';
 import { Icon } from '../../design';
-import type { PendingCompletion, User } from '../../types';
+import type { FamilyTaskReview, PendingCompletion, User } from '../../types';
 import { ApprovalList } from './ApprovalList';
+import { FamilyTaskReviews } from './FamilyTaskReviews';
 import ui from './ui.module.css';
 
 export const ApprovalsTab: React.FC<{ onCountChange: (count: number) => void }> = ({ onCountChange }) => {
   const { t } = useTranslation();
   const [pending, setPending] = useState<PendingCompletion[]>([]);
+  const [family, setFamily] = useState<FamilyTaskReview[]>([]);
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     try {
-      const [data, u] = await Promise.all([api.chores.listPending(), api.users.list().catch(() => [] as User[])]);
+      const [data, u, reviews] = await Promise.all([api.chores.listPending(), api.users.list().catch(() => [] as User[]), api.chores.familyReviews()]);
       setPending(data);
       setUsers(u);
-      onCountChange(data.length);
+      setFamily(reviews);
+      onCountChange(data.length + reviews.filter(review => review.status === 'waiting' || review.status === 'approval').length);
     } catch (e) {
       console.error(e);
     } finally {
@@ -46,6 +49,7 @@ export const ApprovalsTab: React.FC<{ onCountChange: (count: number) => void }> 
       ) : (
         <ApprovalList pending={pending} users={users} onChanged={load} />
       )}
+      <FamilyTaskReviews reviews={family} onChanged={load} />
     </div>
   );
 };

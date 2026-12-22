@@ -243,15 +243,17 @@ type OwnChore struct {
 }
 
 type ChoreCompletion struct {
-	ID              int64      `json:"id"`
-	ChoreScheduleID int64      `json:"chore_schedule_id"`
-	CompletedBy     int64      `json:"completed_by"`
-	Status          string     `json:"status"` // approved, pending, rejected, excused
-	PhotoURL        string     `json:"photo_url,omitempty"`
-	ApprovedBy      *int64     `json:"approved_by,omitempty"`
-	ApprovedAt      *time.Time `json:"approved_at,omitempty"`
-	CompletedAt     time.Time  `json:"completed_at"`
-	CompletionDate  string     `json:"completion_date"`
+	StreakMilestone *StreakReward `json:"-"`
+	ID              int64         `json:"id"`
+	ChoreScheduleID int64         `json:"chore_schedule_id"`
+	CompletedBy     int64         `json:"completed_by"`
+	Status          string        `json:"status"` // approved, pending, rejected, excused
+	PhotoURL        string        `json:"photo_url,omitempty"`
+	ApprovedBy      *int64        `json:"approved_by,omitempty"`
+	ApprovedAt      *time.Time    `json:"approved_at,omitempty"`
+	CompletedAt     time.Time     `json:"completed_at"`
+	CompletionDate  string        `json:"completion_date"`
+	Backdated       bool          `json:"backdated,omitempty"`
 	// AIFeedback is the AI photo reviewer's note for the approving parent
 	// (or, on an excused completion, the excuse reason).
 	AIFeedback   string  `json:"ai_feedback,omitempty"`
@@ -280,20 +282,65 @@ type PointTransaction struct {
 }
 
 type Reward struct {
-	ID            int64              `json:"id"`
-	Name          string             `json:"name"`
-	Description   string             `json:"description"`
-	Icon          string             `json:"icon,omitempty"`
-	Cost          int                `json:"cost"`
-	EffectiveCost int                `json:"effective_cost"` // per-user cost (may differ from base cost)
-	Stock         *int               `json:"stock,omitempty"`
-	Active        bool               `json:"active"`
-	Shareable     bool               `json:"shareable"`
-	PetAction     string             `json:"pet_action,omitempty"` // "" or a pet-care action (feed, treat, play, accessory)
-	PetItem       string             `json:"pet_item,omitempty"`   // the accessory an "accessory" reward gives
-	CreatedBy     int64              `json:"created_by"`
-	CreatedAt     time.Time          `json:"created_at"`
-	Assignments   []RewardAssignment `json:"assignments,omitempty"`
+	UsesPetPoints   bool               `json:"uses_pet_points,omitempty"`
+	PetUnlock       *PetUnlock         `json:"pet_unlock,omitempty"`
+	Limits          *RewardLimits      `json:"limits,omitempty"`
+	NextAvailableAt *time.Time         `json:"next_available_at,omitempty"`
+	ID              int64              `json:"id"`
+	Name            string             `json:"name"`
+	Description     string             `json:"description"`
+	Icon            string             `json:"icon,omitempty"`
+	Cost            int                `json:"cost"`
+	EffectiveCost   int                `json:"effective_cost"` // per-user cost (may differ from base cost)
+	Stock           *int               `json:"stock,omitempty"`
+	Active          bool               `json:"active"`
+	Shareable       bool               `json:"shareable"`
+	PetAction       string             `json:"pet_action,omitempty"` // "" or a pet-care action (feed, treat, play, accessory)
+	PetItem         string             `json:"pet_item,omitempty"`   // the accessory an "accessory" reward gives
+	CreatedBy       int64              `json:"created_by"`
+	CreatedAt       time.Time          `json:"created_at"`
+	Assignments     []RewardAssignment `json:"assignments,omitempty"`
+}
+
+const (
+	SettingPetAchievements = "family_pet_achievements"
+	SettingPetMode         = "family_pet_mode"
+	PetModeClassic         = "classic"
+	PetModeSeparate        = "separate"
+	PetModeProgress        = "progress"
+)
+
+type PetPointsEntry struct {
+	ID        int64     `json:"id"`
+	Amount    int       `json:"amount"`
+	Reason    string    `json:"reason"`
+	Label     string    `json:"label"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type PetPointsAccount struct {
+	Balance int              `json:"balance"`
+	History []PetPointsEntry `json:"history"`
+}
+
+// PetUnlock lists the progress still needed for a points-free pet reward.
+type PetUnlock struct {
+	Tasks      int `json:"tasks"`
+	StreakDays int `json:"streak_days"`
+	Milestones int `json:"milestones"`
+}
+
+func (u PetUnlock) Locked() bool { return u.Tasks > 0 || u.StreakDays > 0 || u.Milestones > 0 }
+
+// RewardLimits uses Sunday as bit zero. Zero allows every weekday or removes a cap.
+type RewardLimits struct {
+	WeekdayMask int `json:"weekday_mask"`
+	MaxPerDay   int `json:"max_per_day"`
+	MaxPerWeek  int `json:"max_per_week"`
+}
+
+func (l RewardLimits) Valid() bool {
+	return l.WeekdayMask >= 0 && l.WeekdayMask <= 127 && l.MaxPerDay >= 0 && l.MaxPerWeek >= 0
 }
 
 type RewardAssignment struct {
@@ -304,11 +351,12 @@ type RewardAssignment struct {
 }
 
 type RewardRedemption struct {
-	ID          int64     `json:"id"`
-	RewardID    int64     `json:"reward_id"`
-	UserID      int64     `json:"user_id"`
-	PointsSpent int       `json:"points_spent"`
-	CreatedAt   time.Time `json:"created_at"`
+	PetPointsSpent int       `json:"pet_points_spent,omitempty"`
+	ID             int64     `json:"id"`
+	RewardID       int64     `json:"reward_id"`
+	UserID         int64     `json:"user_id"`
+	PointsSpent    int       `json:"points_spent"`
+	CreatedAt      time.Time `json:"created_at"`
 }
 
 // RewardCommitment represents a kid earmarking points toward a chosen reward.
@@ -362,6 +410,7 @@ type PoolContributor struct {
 // Pet actions a reward can carry.
 const (
 	PetActionFeed      = "feed"
+	PetActionWash      = "wash"
 	PetActionTreat     = "treat"
 	PetActionPlay      = "play"
 	PetActionAccessory = "accessory"
@@ -412,7 +461,7 @@ var PetSpriteFrames = []string{"stand", "walk1", "walk2", "sick", "lying", "happ
 // ValidPetAction reports whether a is a pet action or empty (ordinary reward).
 func ValidPetAction(a string) bool {
 	switch a {
-	case "", PetActionFeed, PetActionTreat, PetActionPlay, PetActionAccessory, PetActionNewAnimal, PetActionRestyle, PetActionDesign, PetActionPicture, PetActionGift, PetActionPlaydate, PetActionCharacter:
+	case "", PetActionFeed, PetActionWash, PetActionTreat, PetActionPlay, PetActionAccessory, PetActionNewAnimal, PetActionRestyle, PetActionDesign, PetActionPicture, PetActionGift, PetActionPlaydate, PetActionCharacter:
 		return true
 	}
 	return false
@@ -667,36 +716,38 @@ type WebhookDelivery struct {
 
 // ScheduledChore is a denormalized view returned by the chores-for-user endpoint.
 type ScheduledChore struct {
-	ScheduleID         int64      `json:"schedule_id"`
-	ChoreID            int64      `json:"chore_id"`
-	Title              string     `json:"title"`
-	Description        string     `json:"description"`
-	Category           string     `json:"category"`
-	Icon               string     `json:"icon,omitempty"`
-	PointsValue        int        `json:"points_value"`
-	MissedPenaltyValue int        `json:"missed_penalty_value"`
-	EstimatedMinutes   *int       `json:"estimated_minutes,omitempty"`
-	RequiresApproval   bool       `json:"requires_approval"`
-	RequiresPhoto      bool       `json:"requires_photo"`
-	PhotoSource        string     `json:"photo_source"`
-	AutoComplete       bool       `json:"auto_complete"`
-	AssignmentType     string     `json:"assignment_type"`
-	AvailableAt        *string    `json:"available_at,omitempty"`
-	DueBy              *string    `json:"due_by,omitempty"`
-	ExpiryPenalty      string     `json:"expiry_penalty"`
-	ExpiryPenaltyValue int        `json:"expiry_penalty_value"`
-	Available          bool       `json:"available"`
-	Expired            bool       `json:"expired"`
-	Completed          bool       `json:"completed"`
-	CompletionID       *int64     `json:"completion_id,omitempty"`
-	CompletedAt        *time.Time `json:"completed_at,omitempty"`
-	PhotoURL           *string    `json:"photo_url,omitempty"`
-	CompletionStatus   *string    `json:"completion_status,omitempty"`
-	AIFeedback         *string    `json:"ai_feedback,omitempty"`
-	CompletedByName    string     `json:"completed_by_name,omitempty"`
-	CompletedBySibling bool       `json:"completed_by_sibling,omitempty"`
-	TTSAudioURL        string     `json:"tts_audio_url,omitempty"`
-	Date               string     `json:"date"`
+	FamilyTask         *FamilyTaskProgress `json:"family_task,omitempty"`
+	ScheduleID         int64               `json:"schedule_id"`
+	ChoreID            int64               `json:"chore_id"`
+	Title              string              `json:"title"`
+	Description        string              `json:"description"`
+	Category           string              `json:"category"`
+	Icon               string              `json:"icon,omitempty"`
+	PointsValue        int                 `json:"points_value"`
+	MissedPenaltyValue int                 `json:"missed_penalty_value"`
+	EstimatedMinutes   *int                `json:"estimated_minutes,omitempty"`
+	RequiresApproval   bool                `json:"requires_approval"`
+	RequiresPhoto      bool                `json:"requires_photo"`
+	PhotoSource        string              `json:"photo_source"`
+	AutoComplete       bool                `json:"auto_complete"`
+	AssignmentType     string              `json:"assignment_type"`
+	AvailableAt        *string             `json:"available_at,omitempty"`
+	DueBy              *string             `json:"due_by,omitempty"`
+	ExpiryPenalty      string              `json:"expiry_penalty"`
+	ExpiryPenaltyValue int                 `json:"expiry_penalty_value"`
+	Available          bool                `json:"available"`
+	Expired            bool                `json:"expired"`
+	Completed          bool                `json:"completed"`
+	CompletionID       *int64              `json:"completion_id,omitempty"`
+	CompletedAt        *time.Time          `json:"completed_at,omitempty"`
+	Backdated          bool                `json:"backdated,omitempty"`
+	PhotoURL           *string             `json:"photo_url,omitempty"`
+	CompletionStatus   *string             `json:"completion_status,omitempty"`
+	AIFeedback         *string             `json:"ai_feedback,omitempty"`
+	CompletedByName    string              `json:"completed_by_name,omitempty"`
+	CompletedBySibling bool                `json:"completed_by_sibling,omitempty"`
+	TTSAudioURL        string              `json:"tts_audio_url,omitempty"`
+	Date               string              `json:"date"`
 }
 
 // PossiblePoints is the most a person can earn from their scheduled chores

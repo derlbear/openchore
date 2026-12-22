@@ -152,7 +152,11 @@
 [data-person="leaf"]   { --you: var(--person-leaf); }
 [data-person="lilac"]  { --you: var(--person-lilac); }
 [data-person="sand"]   { --you: var(--person-sand); }
-[data-theme="tint"][data-person] { --accent: var(--you); --highlight: var(--you); --done: var(--you); }
+[data-theme="tint"][data-person]:not([data-family-palette]) { --accent: var(--you); --highlight: var(--you); --done: var(--you); }
+
+[data-family-palette="house"] { --color-scheme: light; }
+[data-family-palette="house-dark"] { --color-scheme: dark; }
+[data-theme="blocks"][data-family-palette] { --line: var(--ink-muted); --lift: 4px 4px 0 var(--line); }
 
 /* ============================================================
    Farm dials: the family farm scene (pages/kid/farm). Every theme sets

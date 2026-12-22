@@ -25,6 +25,7 @@ test.describe('Leaderboard', () => {
   test('a parent turns it on in Settings and names the family', async ({ page }) => {
     await loginAsAdmin(page);
     await page.locator('nav button').last().click();
+    await page.getByRole('button', { name: 'Integrations', exact: true }).click();
     const section = page.locator('section', { has: page.getByRole('heading', { name: 'Leaderboard & friend families' }) });
     await expect(section).toBeVisible({ timeout: 5_000 });
 
@@ -199,6 +200,7 @@ test.describe('Friend invite confirmation', () => {
   test('invite expires in ~24h, joining peer needs parent confirmation, and Decline cancels with 410 Gone', async ({ page }) => {
     await loginAsAdmin(page);
     await page.locator('nav button').last().click();
+    await page.getByRole('button', { name: 'Integrations', exact: true }).click();
     const section = page.locator('section', { has: page.getByRole('heading', { name: 'Leaderboard & friend families' }) });
     await expect(section).toBeVisible({ timeout: 5_000 });
 
@@ -267,6 +269,7 @@ test.describe('Friend invite confirmation', () => {
   test('parent confirms joining family and sharing controls activate', async ({ page }) => {
     await loginAsAdmin(page);
     await page.locator('nav button').last().click();
+    await page.getByRole('button', { name: 'Integrations', exact: true }).click();
     const section = page.locator('section', { has: page.getByRole('heading', { name: 'Leaderboard & friend families' }) });
     await expect(section).toBeVisible({ timeout: 5_000 });
 

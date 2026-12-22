@@ -84,14 +84,20 @@ func (h *PetHandler) describe(ctx context.Context, p *model.Pet, owner *model.Us
 func (h *PetHandler) Farm(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	enabled := petsEnabled(ctx, h.store)
+	mode, err := h.store.PetMode(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to read pet mode")
+		return
+	}
 	deathDays := webhook.PetDeathDays(ctx, h.store)
 	out := map[string]any{
-		"enabled": enabled,
-		"species": model.PetSpecies,
-		"items":   model.PetItems,
-		"colors":  model.PetColors,
-		"pets":    []model.Pet{},
-		"graves":  []model.PetGrave{},
+		"enabled":      enabled,
+		"payment_mode": mode,
+		"species":      model.PetSpecies,
+		"items":        model.PetItems,
+		"colors":       model.PetColors,
+		"pets":         []model.Pet{},
+		"graves":       []model.PetGrave{},
 		// death_days: animals that end this many nights in a row sick
 		// after missed chores die (0 = never).
 		"death_days": deathDays,
@@ -138,6 +144,20 @@ func (h *PetHandler) Farm(w http.ResponseWriter, r *http.Request) {
 	}
 	out["graves"] = graves
 	writeJSON(w, http.StatusOK, out)
+}
+
+func (h *PetHandler) Points(w http.ResponseWriter, r *http.Request) {
+	user := UserFromContext(r.Context())
+	if user == nil || user.Role != model.RoleChild {
+		writeError(w, http.StatusForbidden, "sign in to a child profile first")
+		return
+	}
+	account, err := h.store.PetPoints(r.Context(), user.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to load pet points")
+		return
+	}
+	writeJSON(w, http.StatusOK, account)
 }
 
 // requirePerson returns the signed-in person, refusing API tokens (which
@@ -314,33 +334,6 @@ func (h *PetHandler) Update(w http.ResponseWriter, r *http.Request) {
 // playdateJoy is what a day out at a friend's farm does for an animal.
 const playdateJoy = 25
 
-// defaultPetRewards are added the first time pets are turned on.
-var defaultPetRewards = []model.Reward{
-	{Name: "Feed my animal", Description: "A full meal for your farm animal.", Icon: "🥕", Cost: 5, PetAction: model.PetActionFeed},
-	{Name: "Give a treat", Description: "A tasty treat: a little food and a lot of joy.", Icon: "🍎", Cost: 10, PetAction: model.PetActionTreat},
-	{Name: "Play together", Description: "Playtime makes your animal happy.", Icon: "🎾", Cost: 5, PetAction: model.PetActionPlay},
-	{Name: "Straw hat", Description: "A straw hat for your farm animal.", Icon: "👒", Cost: 25, PetAction: model.PetActionAccessory, PetItem: "straw_hat"},
-	{Name: "Bandana", Description: "A bandana for your farm animal.", Icon: "🧣", Cost: 20, PetAction: model.PetActionAccessory, PetItem: "bandana"},
-	{Name: "Flower crown", Description: "A flower crown for your farm animal.", Icon: "🌼", Cost: 30, PetAction: model.PetActionAccessory, PetItem: "flower_crown"},
-	{Name: "Party hat", Description: "A party hat for your farm animal.", Icon: "🥳", Cost: 20, PetAction: model.PetActionAccessory, PetItem: "party_hat"},
-	{Name: "Round glasses", Description: "Smart round glasses for your farm animal.", Icon: "👓", Cost: 20, PetAction: model.PetActionAccessory, PetItem: "round_glasses"},
-	{Name: "Restyle coat", Description: "Give your farm animal a new coat colour.", Icon: "🎨", Cost: 30, PetAction: model.PetActionRestyle},
-	{Name: "Design an accessory", Description: "Draw your own accessory, or use a picture, and your animal will wear it.", Icon: "🖍️", Cost: 40, PetAction: model.PetActionDesign},
-	{Name: "Use my own picture", Description: "Make your farm animal look like a picture you drew or made.", Icon: "🖼️", Cost: 60, PetAction: model.PetActionPicture},
-	{Name: "Treat for a friend's animal", Description: "Send a treat to an animal on a friend family's farm.", Icon: "🎁", Cost: 10, PetAction: model.PetActionGift},
-	{Name: "Playdate", Description: "Send your animal to play on a friend family's farm for the day.", Icon: "🚜", Cost: 15, PetAction: model.PetActionPlaydate},
-	{Name: "New animal", Description: "Trade for a different farm animal. Health, food and joy come along.", Icon: "🔁", Cost: 150, PetAction: model.PetActionNewAnimal},
-	// One per ready-made character (model.PetCharacters). Migration 031 adds
-	// the same rows to a household that turned pets on before they existed.
-	{Name: "Dragon", Description: "Turn your farm animal into a friendly dragon.", Icon: "🐉", Cost: 100, PetAction: model.PetActionCharacter, PetItem: "dragon"},
-	{Name: "Christmas gnome", Description: "Turn your farm animal into a jolly Christmas gnome.", Icon: "🎄", Cost: 100, PetAction: model.PetActionCharacter, PetItem: "gnome"},
-	{Name: "Hippogriff", Description: "Turn your farm animal into a hippogriff: part eagle, part horse.", Icon: "🪶", Cost: 100, PetAction: model.PetActionCharacter, PetItem: "hippogriff"},
-	{Name: "Unicorn", Description: "Turn your farm animal into a rainbow unicorn.", Icon: "🦄", Cost: 100, PetAction: model.PetActionCharacter, PetItem: "unicorn"},
-	{Name: "Yeti", Description: "Turn your farm animal into a fluffy snow yeti.", Icon: "❄️", Cost: 100, PetAction: model.PetActionCharacter, PetItem: "yeti"},
-	{Name: "Phoenix", Description: "Turn your farm animal into a blazing phoenix.", Icon: "🔥", Cost: 100, PetAction: model.PetActionCharacter, PetItem: "phoenix"},
-	{Name: "Griffin", Description: "Turn your farm animal into a griffin: part eagle, part lion.", Icon: "🦁", Cost: 100, PetAction: model.PetActionCharacter, PetItem: "griffin"},
-}
-
 // CharacterPicture serves a ready-made character's picture strip, for the
 // reward thumbnails and the admin preview. Public, like the farm itself.
 func (h *PetHandler) CharacterPicture(w http.ResponseWriter, r *http.Request) {
@@ -399,7 +392,7 @@ func (h *PetHandler) SetEnabled(w http.ResponseWriter, r *http.Request) {
 			if u := UserFromContext(ctx); u != nil {
 				createdBy = u.ID
 			}
-			for _, rw := range defaultPetRewards {
+			for _, rw := range model.StarterPetRewards(false) {
 				rw.Active = true
 				rw.CreatedBy = createdBy
 				if err := h.store.CreateReward(ctx, &rw); err != nil {

@@ -14,7 +14,7 @@
   box-sizing: border-box;
   max-width: 560px;
   margin: 0 auto;
-  padding: calc(var(--space-4) + env(safe-area-inset-top, 0px)) var(--space-5)
+  padding: 0 var(--space-5)
     calc(var(--tab-h) + var(--tab-bottom) + var(--space-6) + env(safe-area-inset-bottom, 0px));
 }
 
@@ -50,14 +50,17 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-bottom: var(--space-4);
+  padding-block: calc(var(--space-4) + env(safe-area-inset-top, 0px)) var(--space-4);
 }
-.topbarEnd { display: flex; align-items: center; gap: var(--space-2); }
+.stickyTopbar { position: sticky; top: 0; z-index: 4; background: var(--surface); }
+.topbarEnd { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
+.finish { flex: none; white-space: nowrap; }
 
 .me {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  min-width: 0;
   min-height: 44px;
   padding: 2px var(--space-3) 2px 2px;
   margin-left: -2px;
@@ -68,7 +71,7 @@
   font: inherit;
   cursor: pointer;
 }
-.meDay { font-size: 15px; font-weight: 700; }
+.meDay { font-size: 15px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .manage {
   display: inline-flex;
@@ -474,6 +477,32 @@
 .saveToward:disabled { opacity: .6; cursor: default; }
 
 .historyList { list-style: none; margin: 0; padding: 0; }
+.petPoints {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-chip);
+  background: #dceeff;
+  color: #123c57;
+  border: 1px solid #6d9db9;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.petWallet { display: grid; justify-items: start; gap: var(--space-2); margin-bottom: var(--space-4); }
+.petWallet details { width: 100%; }
+.petWallet summary { cursor: pointer; font-weight: 700; }
+.petPointsEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+.petPointsEntry small { display: block; color: var(--ink-muted); }
+.petPointsEntry time { color: var(--ink-muted); }
 .historyItem {
   display: flex;
   align-items: center;
@@ -832,7 +861,10 @@
     align-items: start;
   }
   .rewardsSide { position: sticky; top: var(--space-5); }
-  .rewardsMain { max-width: 600px; padding-top: 60px; }
+  .stickyTopbar + .rewards .rewardsSide {
+    top: calc(48px + 2 * var(--space-4) + env(safe-area-inset-top, 0px));
+  }
+  .rewardsMain { max-width: 600px; }
   .rewardsMain > .sectionTitle:first-child { margin-top: 0; }
 
   .dayMark { width: 44px; height: 44px; }

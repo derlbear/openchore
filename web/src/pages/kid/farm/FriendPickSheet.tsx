@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
+import { RewardPrice } from '../PetPoints';
 import { api } from '../../../api';
 import type { FriendFarm, Pet, PetPick, Reward } from '../../../types';
 import { Sheet } from '../Sheet';
@@ -64,7 +65,7 @@ export function FriendPickSheet({ pet, reward, busy, onConfirm, onClose }: Frien
       <div className={k.sheetActions}>
         <button type="button" className={k.primaryAction} disabled={!chosen || busy}
           onClick={() => onConfirm(gift ? { friend } : { link })}>
-          {t('kid.farm.pick.confirm', { count: reward.effective_cost })}
+          <RewardPrice reward={reward} confirm />
         </button>
       </div>
     </Sheet>

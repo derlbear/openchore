@@ -112,7 +112,7 @@ export const PinSettingsModal: React.FC<PinSettingsModalProps> = ({ userId, hasP
   const title = intent === 'remove' ? t('common.pinSettings.titleRemove') : (hasPin ? t('common.pinSettings.titleChange') : t('common.pinSettings.titleSet'));
 
   return (
-    <Modal isOpen onClose={onClose} title={title} maxWidth="400px">
+    <Modal isOpen onClose={onClose} title={title} maxWidth="400px" keepSession>
       <div className={styles.body}>
         {step === 'menu' && (
           <div className={styles.menu}>

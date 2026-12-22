@@ -48,7 +48,9 @@ export const AdminDashboard: React.FC = () => {
   const [quickAssignOpen, setQuickAssignOpen] = useState(false);
 
   const refreshCount = useCallback(() => {
-    api.chores.listPending().then(p => setPendingCount(p.length)).catch(() => {});
+    Promise.all([api.chores.listPending(), api.chores.familyReviews().catch(() => [])])
+      .then(([pending, family]) => setPendingCount(pending.length + family.filter(r => r.status === 'waiting' || r.status === 'approval').length))
+      .catch(() => {});
   }, []);
 
   // Keep the approvals badge fresh.

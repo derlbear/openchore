@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/liftedkilt/openchore/internal/model"
 	"github.com/liftedkilt/openchore/internal/store"
@@ -69,6 +70,14 @@ func (h *ChoreHandler) UndoPointsEntry(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusInternalServerError, "failed to undo")
 				return
 			}
+			break
+		}
+		handled, err := h.store.UndoFamilyTaskPoints(r.Context(), cc.ID, time.Now().Format(model.DateFormat))
+		if err != nil {
+			familyTaskError(w, err)
+			return
+		}
+		if handled {
 			break
 		}
 		if status, msg := h.uncomplete(r, cc.ChoreScheduleID, cc.CompletionDate); status != 0 {

@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import clsx from 'clsx';
-import { msUntilNextMinute, resolveHouseTheme } from './theme';
+import { alternateSkinPalette, msUntilNextMinute, resolveHouseTheme } from './theme';
 import type { HouseMode, HouseTheme, PersonColor, Skin } from './types';
+import { useFamilyPreferences } from '../FamilyPreferences';
 
 type DivProps = Omit<React.HTMLAttributes<HTMLDivElement>, 'color'>;
 
@@ -26,10 +27,12 @@ export interface SkinScopeProps extends DivProps {
  * Tint's person lead, apply to everything inside.
  */
 export function SkinScope({ skin, color, glow = true, door, className, children, ...rest }: SkinScopeProps) {
+  const palette = useSkinPalette(door ? undefined : skin);
   return (
     <div
       {...rest}
       data-theme={skin}
+      data-family-palette={palette}
       data-person={color || undefined}
       className={clsx('oc-scope', door && 'oc-scope--door', className)}
     >
@@ -82,8 +85,15 @@ export function useMinuteClock(enabled = true): Date {
  */
 export function useHouseTheme(mode: HouseMode = 'auto', persistent = false): HouseTheme {
   const prefersDark = usePrefersDark();
-  const now = useMinuteClock(mode === 'auto' && !persistent);
+  const now = useMinuteClock(mode === 'time' || (mode === 'auto' && !persistent));
   return resolveHouseTheme({ mode, persistent, prefersDark, now });
+}
+
+export function useSkinPalette(skin?: Skin): HouseTheme | undefined {
+  const { preferences } = useFamilyPreferences();
+  const mode = preferences.color_mode;
+  const house = useHouseTheme(skin && mode !== 'auto' ? mode : 'light');
+  return alternateSkinPalette(skin, mode, house);
 }
 
 export interface HouseScopeProps extends DivProps {
@@ -94,8 +104,9 @@ export interface HouseScopeProps extends DivProps {
 }
 
 /** The neutral frame for shared screens: picker, ambient, admin, reports. */
-export function HouseScope({ mode = 'auto', persistent = false, className, children, ...rest }: HouseScopeProps) {
-  const theme = useHouseTheme(mode, persistent);
+export function HouseScope({ mode, persistent = false, className, children, ...rest }: HouseScopeProps) {
+  const { preferences } = useFamilyPreferences();
+  const theme = useHouseTheme(mode && mode !== 'auto' ? mode : preferences.color_mode, persistent);
   return (
     <div {...rest} data-theme={theme} className={clsx('oc-scope', className)}>
       {children}

@@ -3,10 +3,12 @@ import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { RefreshCw, Loader2 } from 'lucide-react';
 import { api } from '../../api';
+import { CONNECTION_RETRIED_EVENT } from '../../connection';
 import type { ChoreCategory, User, ScheduledChore, UserStreakData, PointBalance, PendingCompletion } from '../../types';
 import { Avatar, CategoryHeader, CategoryMark, Icon, catFromCategory } from '../../design';
 import { localDateStr } from '../../utils';
 import { ApprovalList } from './ApprovalList';
+import { HouseholdOverview } from './HouseholdOverview';
 import { IconWell, personColor } from './pickers';
 import ui from './ui.module.css';
 import styles from './KidsStatusTab.module.css';
@@ -82,25 +84,34 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
   const [kids, setKids] = useState<KidStatus[]>([]);
   const [allUsers, setAllUsers] = useState<User[]>([]);
   const [pending, setPending] = useState<PendingCompletion[]>([]);
+  const [approvalTotal, setApprovalTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [refreshing, setRefreshing] = useState(false);
 
   const today = localDateStr(new Date());
+  const [selectedDate, setSelectedDate] = useState('');
+  const date = selectedDate || today;
 
   const load = useCallback(async () => {
     setRefreshing(true);
     setError(null);
     try {
-      const [users, balances, pendingList] = await Promise.all([
+      const [users, balances, pendingResult, jointReviews] = await Promise.all([
         api.users.list(),
         api.points.getAllBalances().catch(() => [] as PointBalance[]),
-        api.chores.listPending().catch(() => [] as PendingCompletion[]),
+        api.chores.listPending().catch(() => null),
+        api.chores.familyReviews().catch(() => null),
       ]);
+      const pendingList = pendingResult ?? [];
+      const total = pendingResult && jointReviews
+        ? pendingList.length + jointReviews.filter(review => review.status === 'waiting' || review.status === 'approval').length
+        : null;
       setAllUsers(users);
       setPending(pendingList);
-      onPendingChange?.(pendingList.length);
+      setApprovalTotal(total);
+      if (total !== null) onPendingChange?.(total);
 
       // Kids first, then parents (who take part too and show up once they
       // have chores of their own).
@@ -120,7 +131,7 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
         children.map(async (kid): Promise<KidStatus> => {
           try {
             const [chores, streakData] = await Promise.all([
-              api.users.getChores(kid.id, 'daily', today),
+              api.users.getChores(kid.id, 'daily', date),
               api.streaks.getForUser(kid.id).catch<UserStreakData>(() => ({
                 current_streak: 0,
                 longest_streak: 0,
@@ -157,7 +168,7 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
       setLoading(false);
       setRefreshing(false);
     }
-  }, [today, t, onPendingChange]);
+  }, [date, t, onPendingChange]);
 
   const handleExcuse = async (e: React.MouseEvent, chore: ScheduledChore) => {
     e.stopPropagation();
@@ -165,7 +176,11 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
     const reason = window.prompt(promptMsg);
     if (reason === null) return; // user cancelled prompt
     try {
-      await api.chores.excuse(chore.schedule_id, chore.date, reason);
+      if (chore.family_task) {
+        await api.chores.familyAction(chore.schedule_id, { action: 'excuse', date: chore.date, window_start: chore.family_task.start });
+      } else {
+        await api.chores.excuse(chore.schedule_id, chore.date, reason);
+      }
       load();
     } catch (err) {
       console.error('Failed to excuse chore:', err);
@@ -186,7 +201,15 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
     setToggling(key);
     setActionError(null);
     try {
-      if (chore.completed) {
+      if (chore.family_task) {
+        const task = chore.family_task;
+        const action = chore.completion_status === 'excused' ? 'unexcuse'
+          : chore.completed ? 'undo' : task.attempt_id ? 'approve' : 'submit';
+        await api.chores.familyAction(chore.schedule_id, {
+          action, date: chore.date, window_start: task.start, slot: task.next_slot,
+          attempt_id: action === 'undo' ? task.last_attempt_id : task.attempt_id,
+        });
+      } else if (chore.completed) {
         await api.chores.uncomplete(chore.schedule_id, chore.date);
       } else {
         await api.chores.complete(chore.schedule_id, chore.date);
@@ -202,7 +225,11 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
     }
   };
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    window.addEventListener(CONNECTION_RETRIED_EVENT, load);
+    return () => window.removeEventListener(CONNECTION_RETRIED_EVENT, load);
+  }, [load]);
 
   const toggleExpand = (id: number) => {
     setExpanded(prev => {
@@ -214,7 +241,7 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
 
   if (loading) return <p className={ui.emptyInline}>{t('admin.kidsStatusTab.loading')}</p>;
 
-  const dateLabel = new Date().toLocaleDateString(i18n.language, { weekday: 'long', month: 'long', day: 'numeric' });
+  const dateLabel = new Date(`${date}T12:00:00`).toLocaleDateString(i18n.language, { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
     <div className={ui.page}>
@@ -234,7 +261,19 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
         </button>
       </div>
 
+      <label className={ui.field}>
+        <span className={ui.label}>{t('admin.kidsStatusTab.taskDate')}</span>
+        <input type="date" className={ui.input} value={date} max={today}
+          onChange={event => {
+            const value = event.target.value;
+            if (value <= today) setSelectedDate(value);
+          }} />
+      </label>
+
       {error && <p className={ui.msgError} role="alert">{error}</p>}
+      <HouseholdOverview pending={error ? null : approvalTotal}
+        backdated={error || kids.some(kid => kid.loadError) ? null :
+          kids.reduce((total, kid) => total + kid.chores.filter(chore => chore.backdated).length, 0)} />
 
       {pending.length > 0 && (
         <section className={ui.section} aria-labelledby="waiting-for-you">
@@ -425,6 +464,7 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
                                           : isOverdue
                                             ? t('admin.kidsStatusTab.statusOverdue')
                                             : t('admin.kidsStatusTab.statusIdle', { points: c.points_value })}
+                                    {c.backdated && <> · {t('kid.chore.backdated')}</>}
                                   </span>
                                 </span>
                                 {!c.completed && (

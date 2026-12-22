@@ -6,12 +6,17 @@ import { api } from '../../api';
 import type { Webhook, WebhookDelivery } from '../../types';
 import { Icon } from '../../design';
 import { ExportConfigSection } from './ExportConfigSection';
+import { SettingsNavigation } from './SettingsNavigation';
+import { BackupSection } from './BackupSection';
+import { MobileAppSection } from './MobileAppSection';
 import { FarmPetsSection } from './FarmPetsSection';
 import { FriendFamiliesSection } from './FriendFamiliesSection';
 import { APITokensSection } from './APITokensSection';
 import { PhotoReviewTester } from './PhotoReviewTester';
 import { AIConnectionSection } from './AIConnectionSection';
 import { SignInSection } from './SignInSection';
+import { FamilyPreferencesSection } from './FamilyPreferencesSection';
+import { VacationSection } from './VacationSection';
 import { FormMessage, type Msg } from './FormMessage';
 import { useAIStatus } from '../../hooks/useAIStatus';
 import ui from './ui.module.css';
@@ -241,8 +246,8 @@ export const SettingsTab: React.FC = () => {
         </div>
       </div>
 
-      <div className={styles.columns}>
-        <div className={ui.cardStack}>
+      <SettingsNavigation sections={{
+        general: <>
           <form className={clsx(ui.card, ui.section)} onSubmit={handleSaveBaseUrl}>
             <h3 className={ui.sectionTitle}>{t('admin.settingsTab.baseUrl.title')}</h3>
             <p className={ui.sectionDesc}>
@@ -263,6 +268,12 @@ export const SettingsTab: React.FC = () => {
             </div>
           </form>
 
+          <SignInSection />
+        </>,
+        tablet: <><FamilyPreferencesSection /><MobileAppSection /></>,
+        tasks: <VacationSection />,
+        farm: <FarmPetsSection />,
+        integrations: <>
           <form className={clsx(ui.card, ui.section)} onSubmit={handleSaveDiscordUrl}>
             <h3 className={ui.sectionTitle}>{t('admin.settingsTab.discord.title')}</h3>
             <p className={ui.sectionDesc}>{t('admin.settingsTab.discord.description')}</p>
@@ -364,11 +375,6 @@ export const SettingsTab: React.FC = () => {
           )}
 
           {aiStatus.ai.configured && <PhotoReviewTester />}
-        </div>
-
-        <div className={ui.cardStack}>
-          <SignInSection />
-
           <section className={clsx(ui.card, ui.section)}>
             <div className={ui.sectionHead}>
               <h3 className={ui.sectionTitle}>{t('admin.settingsTab.webhooks.title')}</h3>
@@ -484,13 +490,11 @@ export const SettingsTab: React.FC = () => {
 
           <APITokensSection />
 
-          <FarmPetsSection />
-
           <FriendFamiliesSection />
-
-          <ExportConfigSection />
-        </div>
-      </div>
+        </>,
+        config: <ExportConfigSection />,
+        backup: <BackupSection />,
+      }} />
     </div>
   );
 };

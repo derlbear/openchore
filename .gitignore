@@ -23,6 +23,7 @@ web/debug-*.mjs
 
 # Config (user's real config — copy config.example.yaml to config.yaml)
 config/config.yaml
+/.env
 
 # OS
 .DS_Store
@@ -32,6 +33,10 @@ __pycache__/
 *.pyc
 
 # Runtime data (uploads, TTS audio, profiling)
+/backups/
+/config-backup-*/
+/.openchore-db-*/
+/openchore-backup*.zip
 data/
 default.profraw
 internal/*/data/

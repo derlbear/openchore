@@ -9,6 +9,7 @@ import {
   catFromCategory, resolveChoreIcon, resolveSkin, type DayProgressItem, type PersonColor, type Skin,
 } from '../design';
 import { BrandMark } from '../components/BrandMark/BrandMark';
+import { RestoreBackup } from '../components/admin/BackupSection';
 import { firstFreeColor } from './SetupWizard.data';
 import styles from './SetupWizard.module.css';
 
@@ -120,6 +121,7 @@ function SkinPicker({ child, index, onChange }: SkinPickerProps) {
 export const SetupWizard: React.FC = () => {
   const { t } = useTranslation();
   const [step, setStep] = useState<Step>('welcome');
+  const [showRestore, setShowRestore] = useState(false);
   const [children, setChildren] = useState<Child[]>([]);
   const [newName, setNewName] = useState('');
   const [selectedPresets, setSelectedPresets] = useState<number[]>([]);
@@ -206,7 +208,11 @@ export const SetupWizard: React.FC = () => {
             <p className={styles.lead}>{t('setup.welcomeDescription')}</p>
             <div className={styles.nav}>
               <Button icon="chev" onClick={() => setStep('parent')}>{t('setup.getStarted')}</Button>
+              <Button variant="quiet" onClick={() => setShowRestore(value => !value)} aria-expanded={showRestore}>
+                {t('backup.restore')}
+              </Button>
             </div>
+            {showRestore && <RestoreBackup setup />}
           </div>
         );
 

@@ -281,6 +281,10 @@ export interface RewardAssignment {
 }
 
 export interface Reward {
+	uses_pet_points?: boolean;
+  limits?: RewardLimits;
+  next_available_at?: string;
+  pet_unlock?: PetUnlock;
   id: number;
   name: string;
   description: string;
@@ -299,9 +303,33 @@ export interface Reward {
   assignments?: RewardAssignment[];
 }
 
+export interface RewardLimits {
+  weekday_mask: number;
+  max_per_day: number;
+  max_per_week: number;
+}
+
+export interface PetUnlock {
+  tasks: number;
+  streak_days: number;
+  milestones: number;
+}
+
 // --- Farm pets ---
 
-export type PetAction = 'feed' | 'treat' | 'play' | 'accessory' | 'new_animal' | 'restyle' | 'design' | 'picture' | 'character' | 'gift' | 'playdate';
+export type PetAction = 'feed' | 'wash' | 'treat' | 'play' | 'accessory' | 'new_animal' | 'restyle' | 'design' | 'picture' | 'character' | 'gift' | 'playdate';
+export type PetMode = 'classic' | 'separate' | 'progress';
+
+export interface PetPointsAccount {
+  balance: number;
+  history: {
+    id: number;
+    amount: number;
+    reason: 'chore_credit' | 'chore_undo' | 'chore_restore' | 'chore_reversal' | 'redeem' | 'refund';
+    label: string;
+    created_at: string;
+  }[];
+}
 /** What a person picks when redeeming new_animal / restyle / design rewards. */
 export interface PetPick {
   species?: PetSpecies; color?: string; slot?: PetItemSlot; image?: string;
@@ -398,6 +426,7 @@ export interface PetGrave {
 }
 
 export interface Farm {
+	payment_mode?: PetMode;
   enabled: boolean;
   pets: Pet[];
   /** Animals that died; absent from older servers. */
@@ -427,6 +456,7 @@ export interface SharedCommitmentPool {
 }
 
 export interface RewardRedemption {
+	pet_points_spent?: number;
   id: number;
   reward_id: number;
   user_id: number;
@@ -452,6 +482,8 @@ export interface StreakRewardItem {
 }
 
 export interface ScheduledChore {
+  backdated?: boolean;
+  family_task?: FamilyTaskProgress;
   schedule_id: number;
   chore_id: number;
   title: string;
@@ -483,6 +515,60 @@ export interface ScheduledChore {
   completed_by_name?: string;
   completed_by_sibling?: boolean;
   tts_audio_url?: string;
+}
+
+export type FamilyAssignment = 'individual' | 'fcfs' | 'joint';
+export type FamilyTaskMember = { schedule_id?: number; user_id: number; points: number };
+export interface FamilyTaskPlan {
+  id: number;
+  mode: FamilyAssignment;
+  anchor?: string;
+  weeks: number;
+  first_day: number;
+  last_day: number;
+  target: number;
+  active_from?: string;
+  retired_on?: string;
+  members: FamilyTaskMember[];
+}
+export interface FamilyTaskProgress {
+  plan_id: number;
+  start: string;
+  end: string;
+  done: number;
+  target: number;
+  next_slot: number;
+  attempt_id?: number;
+  last_attempt_id?: number;
+  can_undo?: boolean;
+  can_cancel?: boolean;
+  day_points: number;
+  held_day_points: number;
+  confirmed?: number;
+  participants?: number;
+  can_confirm?: boolean;
+  waiting?: 'waiting' | 'approval';
+  joint: boolean;
+  flexible: boolean;
+}
+export interface FamilyTaskReview {
+  mode: FamilyAssignment;
+  id: number;
+  title: string;
+  date: string;
+  window_start: string;
+  status: 'waiting' | 'approval' | 'approved' | 'rejected' | 'withdrawn';
+  photo_url?: string;
+  members: (FamilyTaskMember & { name: string; state: 'waiting' | 'confirmed' | 'excluded'; schedule_id: number })[];
+}
+export interface FamilyTaskAction {
+  action: 'submit' | 'confirm' | 'approve' | 'reject' | 'undo' | 'include' | 'exclude' | 'excuse' | 'unexcuse';
+  date: string;
+  window_start: string;
+  attempt_id?: number;
+  slot?: number;
+  member_id?: number;
+  photo_url?: string;
 }
 
 // Shape of rows returned by GET /api/completions/pending. Exposed as a typed
@@ -523,6 +609,7 @@ export interface UserDecayConfig {
 }
 
 export interface RedemptionHistory {
+	pet_points_spent?: number;
   id: number;
   reward_name: string;
   reward_icon: string;

@@ -8,6 +8,7 @@ import { DAY_NAMES } from '../../types';
 import { toggleInArray } from '../../utils';
 import { Icon } from '../../design';
 import { PersonName, PersonToggle } from './pickers';
+import { FamilyTaskPlans } from './FamilyTaskPlans';
 import ui from './ui.module.css';
 import styles from './managers.module.css';
 
@@ -157,6 +158,7 @@ export const ScheduleManager: React.FC<{
 
   return (
     <section className={styles.manager}>
+      <FamilyTaskPlans choreId={choreId} users={users} />
       <div className={ui.sectionHead}>
         <h3 className={ui.sectionTitle}><Icon name="cal" /> {t('admin.scheduleManager.title')}</h3>
         <button

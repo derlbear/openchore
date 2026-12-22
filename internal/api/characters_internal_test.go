@@ -9,7 +9,7 @@ import (
 // The starter set has one reward per character, at its own price.
 func TestDefaultPetRewardsHaveEveryCharacter(t *testing.T) {
 	seen := map[string]bool{}
-	for _, rw := range defaultPetRewards {
+	for _, rw := range model.StarterPetRewards(true) {
 		if rw.PetAction == model.PetActionCharacter {
 			if model.PetCharacterName(rw.PetItem) == "" {
 				t.Fatalf("unknown character %q", rw.PetItem)

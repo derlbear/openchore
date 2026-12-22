@@ -7,6 +7,7 @@
 import { useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
+import { RewardPrice } from '../PetPoints';
 import type { Pet, PetMood, Reward } from '../../../types';
 import { Sheet } from '../Sheet';
 import { FarmAnimal, spriteFrameCount } from './FarmAnimal';
@@ -125,7 +126,7 @@ export function PictureSheet({ pet, reward, busy, onConfirm, onClose }: PictureS
   const look = { species: pet.species, color: pet.color, sprite, spritePreview: !!image, spriteFrames: count };
 
   return (
-    <Sheet title={t('kid.farm.picture.title')} onClose={onClose} className={s.sheet}>
+    <Sheet title={t('kid.farm.picture.title')} onClose={onClose} className={s.sheet} keepSession>
       <p className={k.helpLine}>{t('kid.farm.picture.lead')}</p>
 
       <div className={s.pickPreview}>
@@ -208,7 +209,7 @@ export function PictureSheet({ pet, reward, busy, onConfirm, onClose }: PictureS
           disabled={!image || busy || !!loadingPack}
           onClick={() => onConfirm({ image })}
         >
-          {t('kid.farm.pick.confirm', { count: reward.effective_cost })}
+          <RewardPrice reward={reward} confirm />
         </button>
       </div>
     </Sheet>

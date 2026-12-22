@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import clsx from 'clsx';
 import { api, APIError } from '../../api';
-import type { Pet, PetGrave } from '../../types';
+import type { Pet, PetGrave, PetMode } from '../../types';
 import { FarmAnimal, petPicture } from '../../pages/kid/farm/FarmAnimal';
 import { Tombstone, graveDate } from '../../pages/kid/farm/Tombstone';
 import { FormMessage } from './FormMessage';
@@ -14,6 +14,7 @@ import fp from './FarmPetsSection.module.css';
 export const FarmPetsSection: React.FC = () => {
   const { t, i18n } = useTranslation();
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [mode, setMode] = useState<PetMode>('classic');
   const [pets, setPets] = useState<Pet[]>([]);
   const [graves, setGraves] = useState<PetGrave[]>([]);
   // Pet deaths: 0 = animals never die; otherwise days in a row sick.
@@ -27,6 +28,7 @@ export const FarmPetsSection: React.FC = () => {
   const load = useCallback(() => {
     api.pets.farm().then(f => {
       setEnabled(f.enabled);
+      setMode(f.payment_mode ?? 'classic');
       setPets(f.pets);
       setGraves(f.graves ?? []);
       const d = f.death_days ?? 0;
@@ -124,6 +126,19 @@ export const FarmPetsSection: React.FC = () => {
     setSaving(false);
   };
 
+  const saveMode = async (next: PetMode) => {
+    setSaving(true);
+    try {
+      await api.admin.setSetting('family_pet_mode', next);
+      setMode(next);
+      setMessage({ type: 'success', text: t('petAchievements.saved') });
+    } catch {
+      setMessage({ type: 'error', text: t('admin.settingsTab.pets.failed') });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <section className={clsx(ui.card, ui.section)}>
       <h3 className={ui.sectionTitle}>{t('admin.settingsTab.pets.title')}</h3>
@@ -139,6 +154,15 @@ export const FarmPetsSection: React.FC = () => {
       </label>
       {enabled && (
         <div className={fp.deaths}>
+          <label className={ui.field}>
+            <span className={ui.label}>{t('petPoints.mode')}</span>
+            <select className={ui.input} value={mode} disabled={saving} onChange={e => saveMode(e.target.value as PetMode)}>
+              {(['classic', 'separate', 'progress'] as const).map(value => (
+                <option key={value} value={value}>{t(`petPoints.modes.${value}`)}</option>
+              ))}
+            </select>
+          </label>
+          {mode !== 'classic' && <p className={ui.help}>{t(mode === 'separate' ? 'petPoints.help' : 'petAchievements.help')}</p>}
           <label className={ui.check}>
             <input
               type="checkbox"

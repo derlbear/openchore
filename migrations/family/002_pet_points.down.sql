@@ -1,0 +1,6 @@
+DROP TRIGGER family_pet_points_refund;
+DROP TRIGGER family_pet_points_restore;
+DROP TRIGGER family_pet_points_uncheck;
+DROP TRIGGER family_pet_points_chore_reversal;
+DROP TRIGGER family_pet_points_credit;
+DROP TABLE family_pet_point_entries;

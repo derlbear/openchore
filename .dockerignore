@@ -6,3 +6,10 @@ web/node_modules
 web/dist
 .git
 .claude
+backups
+config-backup-*
+.openchore-db-*
+openchore-backup*.zip
+data
+.env
+config/config.yaml

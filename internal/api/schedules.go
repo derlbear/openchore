@@ -25,6 +25,9 @@ func (h *ChoreHandler) UpdateSchedule(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid schedule id")
 		return
 	}
+	if h.rejectFamilyCarrier(w, r, scheduleID) {
+		return
+	}
 	cs, err := h.store.GetSchedule(r.Context(), scheduleID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get schedule")

@@ -6,13 +6,18 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
+	"os/signal"
+	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/golang-migrate/migrate/v4"
 	msqlite "github.com/golang-migrate/migrate/v4/database/sqlite"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
 	"github.com/liftedkilt/openchore/internal/api"
+	"github.com/liftedkilt/openchore/internal/backup"
 	"github.com/liftedkilt/openchore/internal/config"
 	"github.com/liftedkilt/openchore/internal/friends"
 	"github.com/liftedkilt/openchore/internal/store"
@@ -21,7 +26,41 @@ import (
 	"github.com/liftedkilt/openchore/migrations"
 )
 
+var applicationVersion = "development"
+
 func main() {
+	if parent, err := backup.Supervise(); parent {
+		if err != nil {
+			log.Fatal("OpenChore worker stopped")
+		}
+		return
+	}
+	os.Exit(serve())
+}
+
+func openDatabase(path string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", backup.SQLiteURI(path, url.Values{
+		"_foreign_keys": {"on"}, "_journal_mode": {"WAL"}, "_busy_timeout": {"5000"},
+	}))
+	if err == nil {
+		db.SetMaxOpenConns(1)
+	}
+	return db, err
+}
+
+func migrateDatabase(db *sql.DB) error {
+	if err := migrations.CheckVersionCeiling(db); err != nil {
+		return err
+	}
+	if err := runMigrations(db); err != nil {
+		return err
+	}
+	return migrations.UpFamily(db)
+}
+
+func serve() int {
+	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
 	dbPath := os.Getenv("DB_PATH")
 	if dbPath == "" {
 		dbPath = "openchore.db"
@@ -31,14 +70,36 @@ func main() {
 		port = "8080"
 	}
 
-	db, err := sql.Open("sqlite", dbPath+"?_foreign_keys=on&_journal_mode=WAL&_busy_timeout=5000")
+	dbPath, err := filepath.Abs(dbPath)
+	if err != nil {
+		log.Fatal("invalid database location")
+	}
+	mediaPath, err := filepath.Abs("data")
+	if err != nil {
+		log.Fatal("invalid media location")
+	}
+	restart := make(chan struct{}, 1)
+	backups := &backup.Service{DBPath: dbPath, Root: filepath.Join(filepath.Dir(dbPath), "backups"),
+		Codec: backup.Codec{Version: applicationVersion, Versions: migrations.BackupVersions(),
+			MediaRoot: mediaPath, VerifySchema: migrations.VerifyBackupSchema},
+		Restart: func() {
+			select {
+			case restart <- struct{}{}:
+			default:
+			}
+		},
+	}
+	if err := backups.ApplyPending(ctx, openDatabase, migrateDatabase); err != nil {
+		log.Fatal("could not safely finish pending database recovery")
+	}
+	backups.CleanTemporary()
+	db, err := openDatabase(dbPath)
 	if err != nil {
 		log.Fatalf("failed to open database: %v", err)
 	}
-	db.SetMaxOpenConns(1)
 	defer db.Close()
-
-	if err := runMigrations(db); err != nil {
+	backups.DB = db
+	if err := migrateDatabase(db); err != nil {
 		log.Fatalf("failed to run migrations: %v", err)
 	}
 
@@ -67,12 +128,12 @@ func main() {
 
 	// Start background checkers
 	expiryChecker := webhook.NewExpiryChecker(s, dispatcher)
-	go expiryChecker.Start(context.Background())
+	go expiryChecker.Start(ctx)
 	decayChecker := webhook.NewDecayChecker(s, dispatcher)
-	go decayChecker.Start(context.Background())
+	go decayChecker.Start(ctx)
 	petChecker := webhook.NewPetChecker(s)
 	petChecker.OnDeath = api.RemovePetFiles // a buried animal's pictures go with it
-	go petChecker.Start(context.Background())
+	go petChecker.Start(ctx)
 	pointsDecayChecker := webhook.NewPointsDecayChecker(s, dispatcher)
 	// POINTS_DECAY_INTERVAL shortens the decay cadence. The e2e suite sets it
 	// so a decay is observable within a test run instead of 15 minutes later.
@@ -85,7 +146,7 @@ func main() {
 			log.Printf("points decay interval overridden to %s", d)
 		}
 	}
-	go pointsDecayChecker.Start(context.Background())
+	go pointsDecayChecker.Start(ctx)
 
 	// Webhook delivery log cleanup (issue #18): bounded retention for webhook_deliveries.
 	deliveryCleaner := webhook.NewDeliveryCleaner(
@@ -93,7 +154,7 @@ func main() {
 		cfg.WebhookRetentionDays(),
 		cfg.WebhookCleanupIntervalHours(),
 	)
-	go deliveryCleaner.Start(context.Background())
+	go deliveryCleaner.Start(ctx)
 
 	authCfg, err := config.ResolveAuth(cfg)
 	if err != nil {
@@ -115,9 +176,11 @@ func main() {
 
 	// Leaderboard scoring and friend-family sync (docs/friends.md).
 	friendsSvc := friends.New(s)
-	go friendsSvc.Start(context.Background())
+	go friendsSvc.Start(ctx)
 
-	router, choreHandler, reportsHandler := api.NewRouter(s, dispatcher, api.Auth{Sessions: sessions, OIDC: oidcSvc, Friends: friendsSvc})
+	router, choreHandler, reportsHandler := api.NewRouter(s, dispatcher, api.Auth{
+		Sessions: sessions, OIDC: oidcSvc, Friends: friendsSvc, Backups: backups,
+	})
 
 	// Optional AI and read-aloud audio: off unless a base URL is set, either
 	// in the environment or under Manage → Settings → AI.
@@ -129,17 +192,34 @@ func main() {
 	aiServices := choreHandler.AIServices()
 	aiServices.Reload(context.Background())
 	go func() {
-		tts.CleanOrphans(context.Background(), s)
+		tts.CleanOrphans(ctx, s)
 		if audio := aiServices.Audio(); audio != nil {
-			audio.Sync(context.Background(), false)
+			audio.Sync(ctx, false)
 		}
 	}()
-	go reportsHandler.StartWeeklySummaries(context.Background())
+	go reportsHandler.StartWeeklySummaries(ctx)
+	go backups.Run(ctx)
 
 	log.Printf("starting server on :%s", port)
-	if err := http.ListenAndServe(":"+port, router); err != nil {
-		log.Fatalf("server failed: %v", err)
+	server := &http.Server{Addr: ":" + port, Handler: router, ReadHeaderTimeout: 10 * time.Second}
+	exited := make(chan error, 1)
+	go func() { exited <- server.ListenAndServe() }()
+	code := 0
+	select {
+	case <-restart:
+		code = backup.RestartExit
+	case <-ctx.Done():
+	case err := <-exited:
+		log.Printf("server failed: %v", err)
+		return 1
 	}
+	cancel()
+	drain, stop := context.WithTimeout(context.Background(), 30*time.Second)
+	defer stop()
+	if err := server.Shutdown(drain); err != nil {
+		_ = server.Close()
+	}
+	return code
 }
 
 func runMigrations(db *sql.DB) error {

@@ -5,7 +5,16 @@ import (
 
 	"github.com/liftedkilt/openchore/internal/model"
 	"github.com/liftedkilt/openchore/internal/store"
+	"github.com/liftedkilt/openchore/internal/webhook"
 )
+
+func (h *ChoreHandler) notifyStreakMilestone(milestone *model.StreakReward, userID int64, date string) {
+	if milestone != nil {
+		h.dispatcher.Fire(webhook.EventStreakMilestone, map[string]any{
+			"user_id": userID, "streak_days": milestone.StreakDays, "bonus_points": milestone.BonusPoints, "completion_date": date,
+		})
+	}
+}
 
 type StreakHandler struct {
 	store *store.Store

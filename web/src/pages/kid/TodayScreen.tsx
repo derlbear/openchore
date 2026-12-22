@@ -1,4 +1,4 @@
-import React from 'react';
+import { PetPointsBadge } from './PetPoints';
 import { useTranslation } from 'react-i18next';
 import { DayProgress, Greeting, catFromCategory, salutationFor, type DayProgressItem } from '../../design';
 import type { ScheduledChore, User } from '../../types';
@@ -21,7 +21,6 @@ interface TodayProps {
   user: User;
   data: KidData;
   now: Date;
-  topBar: React.ReactNode;
   viewOf: (c: ScheduledChore) => ChoreView;
   tts: boolean;
   onToggle: (c: ScheduledChore, view: ChoreView) => void;
@@ -35,14 +34,14 @@ interface TodayProps {
   onBoard?: () => void;
 }
 
-export function TodayScreen({ user, data, now, topBar, viewOf, tts, onToggle, onPhoto, onSpeak, onOwnTasks, onFarm, onBoard }: TodayProps) {
+export function TodayScreen({ user, data, now, viewOf, tts, onToggle, onPhoto, onSpeak, onOwnTasks, onFarm, onBoard }: TodayProps) {
   const { t } = useTranslation();
   const chores = (data.chores ?? []).filter(c => c.date === data.today);
   const firstName = user.name.split(' ')[0];
 
   // One mark per chore, in list order, so the shape row reads like the list.
   const items: DayProgressItem[] = CAT_ORDER.flatMap(cat =>
-    chores.filter(c => catFromCategory(c.category) === cat).map(c => {
+    chores.filter(c => catFromCategory(c.category) === cat && (!c.family_task?.flexible || c.date === c.family_task.end)).map(c => {
       const done = isDone(c);
       const at = done && c.completed_at ? new Date(c.completed_at) : null;
       return { cat, done, at: at && !Number.isNaN(at.getTime()) ? dayFraction(at) : undefined };
@@ -58,6 +57,11 @@ export function TodayScreen({ user, data, now, topBar, viewOf, tts, onToggle, on
   let earned = 0;
   let pending = 0;
   for (const c of chores) {
+    if (c.family_task) {
+      earned += c.family_task.day_points;
+      pending += c.family_task.held_day_points;
+      continue;
+    }
     if (!c.completed) continue;
     if (c.category === 'core' && !requiredDone) pending += c.points_value || 0;
     else earned += c.points_value || 0;
@@ -69,8 +73,8 @@ export function TodayScreen({ user, data, now, topBar, viewOf, tts, onToggle, on
   return (
     <div className={s.today}>
       <section className={s.todayHero} aria-label={t('kid.today.overview')}>
-        {topBar}
         <Greeting salutation={t(`design.greeting.${salutationFor(now)}`)} name={firstName} />
+        {data.petPoints && <p><PetPointsBadge amount={data.petPoints.balance} /></p>}
         {!user.paused && items.length > 0 && (
           <div role="group" aria-label={t('design.progress.label', { done, total: items.length })} className={s.progress}>
             <DayProgress items={items} now={dayFraction(now)} />

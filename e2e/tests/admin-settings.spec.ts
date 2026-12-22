@@ -26,14 +26,16 @@ test.describe('Admin Settings', () => {
 
     // Verify settings page content
     await expect(page.getByText('System Base URL')).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByText('Discord Notifications')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Sign-in' })).toBeVisible();
+    await page.getByRole('button', { name: 'Integrations', exact: true }).click();
+    await expect(page.getByText('Discord Notifications')).toBeVisible();
   });
 
   test('shows the AI connection form', async ({ page }) => {
     await loginAsAdmin(page);
     await page.locator('nav button').last().click();
 
+    await page.getByRole('button', { name: 'Integrations', exact: true }).click();
     const card = page.locator('form', { has: page.getByRole('heading', { name: 'AI connections' }) });
     await expect(card).toBeVisible({ timeout: 5_000 });
     await expect(card.getByText('AI model')).toBeVisible();

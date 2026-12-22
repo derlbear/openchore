@@ -2,7 +2,7 @@
 // that shows them (Today, Week, the wall display) agrees.
 import type { ScheduledChore } from './types';
 
-type Chore = Pick<ScheduledChore, 'category' | 'available' | 'completed' | 'completion_status'>;
+type Chore = Pick<ScheduledChore, 'category' | 'available' | 'completed' | 'completion_status' | 'family_task'>;
 
 /**
  * Someone else took this first-come chore. `waiting` is true while their
@@ -32,7 +32,7 @@ export function isChoreDone(c: Chore): boolean {
  * Optional chores never hold a gate.
  */
 export function dayGates(todayChores: readonly Chore[]): { requiredDone: boolean; bonusOpen: boolean } {
-  const open = todayChores.filter(c => c.available || c.completed);
+  const open = todayChores.filter(c => (c.available || c.completed) && !c.family_task?.flexible);
   return {
     requiredDone: open.filter(c => c.category === 'required').every(isChoreDone),
     bonusOpen: open.filter(c => countsTowardDay(c.category)).every(isChoreDone),

@@ -36,13 +36,15 @@ export function PhotoSheet({ chore, userId, baseUrl, onClose, onComplete }: Phot
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (chore.family_task) return;
     api.auth.uploadLink(chore.schedule_id)
       .then(r => setUploadToken(r.token))
       .catch(() => setUploadToken(null));
-  }, [chore.schedule_id]);
+  }, [chore.schedule_id, chore.family_task]);
 
   // Poll for the photo (or the completion) arriving from the other device.
   useEffect(() => {
+    if (chore.family_task) return;
     const interval = setInterval(async () => {
       try {
         const chores = await api.users.getChores(userId, 'daily', chore.date);
@@ -66,7 +68,12 @@ export function PhotoSheet({ chore, userId, baseUrl, onClose, onComplete }: Phot
     setUploadError(null);
     try {
       const { url } = await api.chores.upload(file);
-      if (alreadyCompleted && chore.completion_id) {
+      if (chore.family_task) {
+        await api.chores.familyAction(chore.schedule_id, {
+          action: 'submit', date: chore.date, window_start: chore.family_task.start,
+          slot: chore.family_task.next_slot, photo_url: url,
+        });
+      } else if (alreadyCompleted && chore.completion_id) {
         await api.chores.attachPhoto(chore.completion_id, url);
       } else {
         await api.chores.complete(chore.schedule_id, chore.date, url);
@@ -110,20 +117,20 @@ export function PhotoSheet({ chore, userId, baseUrl, onClose, onComplete }: Phot
   };
 
   return (
-    <Sheet title={alreadyCompleted ? t('kid.photo.titleAdd') : t('kid.photo.titleNeeded')} onClose={onClose}>
+    <Sheet title={alreadyCompleted ? t('kid.photo.titleAdd') : t('kid.photo.titleNeeded')} onClose={onClose} keepSession>
       <p className={s.sheetLead}>
         <strong>{chore.title}</strong>
-        <span>{t('kid.photo.scanOrUpload')}</span>
+        <span>{t(chore.family_task ? 'familyTasks.directPhoto' : 'kid.photo.scanOrUpload')}</span>
       </p>
 
       {/* The code sits on a House "paper" in every skin: scanners need dark on light. */}
-      <div className={s.qrPaper} data-theme="house">
+      {!chore.family_task && <div className={s.qrPaper} data-theme="house">
         <React.Suspense fallback={<span className={s.spinner} role="status" aria-label={t('kid.photo.preparing')} />}>
           {uploadToken
             ? <QRCodeSVG value={uploadUrl} size={224} marginSize={2} bgColor="transparent" fgColor="currentColor" title={t('kid.photo.qrLabel')} />
             : <span className={s.spinner} role="status" aria-label={t('kid.photo.preparing')} />}
         </React.Suspense>
-      </div>
+      </div>}
 
       <div className={s.sheetActions}>
         <button type="button" className={s.primaryAction} onClick={() => fileRef.current?.click()} disabled={uploading}>
@@ -131,9 +138,9 @@ export function PhotoSheet({ chore, userId, baseUrl, onClose, onComplete }: Phot
           {uploading ? t('kid.photo.uploading') : t('kid.photo.takePhoto')}
         </button>
         <input ref={fileRef} type="file" accept="image/*" capture="environment" onChange={handleDirectUpload} hidden />
-        <button type="button" className={s.secondaryAction} onClick={handleCopyLink}>
+        {!chore.family_task && <button type="button" className={s.secondaryAction} onClick={handleCopyLink}>
           {copied ? t('kid.photo.copied') : t('kid.photo.copyLink')}
-        </button>
+        </button>}
       </div>
 
       {uploadError && <p className={s.errorLine} role="alert">{uploadError}</p>}
@@ -144,7 +151,7 @@ export function PhotoSheet({ chore, userId, baseUrl, onClose, onComplete }: Phot
       </p>
       <p className={s.helpLine}>{alreadyCompleted ? t('kid.photo.helpAdd') : t('kid.photo.helpComplete')}</p>
 
-      {!alreadyCompleted && (
+      {!alreadyCompleted && !chore.family_task && (
         <div className={s.skipPhoto}>
           <button type="button" className={s.skipAction} onClick={handleSkipPhoto} disabled={uploading}>
             {t('kid.photo.skipPhoto')}

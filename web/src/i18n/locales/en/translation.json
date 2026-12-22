@@ -1,4 +1,163 @@
 {
+  "familyTasks": {
+    "plans": "Flexible and shared schedules",
+    "add": "Add a time window or shared chore",
+    "close": "Close",
+    "assignment": "Assignment type",
+    "modes": {
+      "individual": "Individual",
+      "fcfs": "First come, first served",
+      "joint": "Shared"
+    },
+    "repeat": "Repeats",
+    "daily": "Daily",
+    "weeks_one": "Every week",
+    "weeks_other": "Every {{count}} weeks",
+    "weekday": "Week {{week}} · {{weekday}}",
+    "anchor": "Monday of the first cycle week (optional)",
+    "activeFrom": "Active from (optional, defaults to today)",
+    "first": "First eligible day",
+    "last": "Last eligible day",
+    "target": "Required completions",
+    "targetValue_one": "{{count}} completion",
+    "targetValue_other": "{{count}} completions",
+    "members": "Participating children and points per completion",
+    "points": "Points",
+    "save": "Save schedule",
+    "retire": "Retire schedule",
+    "retired": "Ends from {{date}}",
+    "retireConfirm": "Retire this schedule after the current time window?",
+    "error": "Could not save the change. Check the schedule, participants and current progress.",
+    "progress": "{{done}} of {{target}} done",
+    "deadline": "Through {{date}}",
+    "awaitingApproval": "Waiting for parent approval",
+    "confirmedCount": "{{done}} of {{target}} confirmed",
+    "confirm": "Confirm my participation",
+    "directPhoto": "Take a photo on this device or choose one here.",
+    "reviews": "Flexible and shared completions",
+    "review": {
+      "approved": "Approved",
+      "approval": "Waiting for approval",
+      "waiting": "Waiting for confirmation",
+      "rejected": "Rejected",
+      "withdrawn": "Withdrawn"
+    },
+    "member": {
+      "waiting": "Pending",
+      "confirmed": "Confirmed",
+      "excluded": "Excluded"
+    },
+    "photo": "View photo",
+    "include": "Confirm participation",
+    "confirmMember": "Confirm this participant",
+    "exclude": "Exclude participant",
+    "approve": "Confirm participation and approve",
+    "reject": "Reject",
+    "undo": "Undo completion",
+    "undoConfirm": "Undo this completion and reverse all its points?"
+  },
+  "settingsNavigation": {
+    "label": "Settings sections",
+    "general": "General",
+    "tablet": "Tablet & appearance",
+    "tasks": "Tasks",
+    "farm": "Farm",
+    "integrations": "Integrations",
+    "config": "Configuration",
+    "backup": "Backups"
+  },
+  "vacation": {
+    "title": "Vacation schedule",
+    "description": "Set vacation periods and choose which chores apply. Both the start and end dates are included.",
+    "start": "First day of vacation",
+    "end": "Last day of vacation",
+    "add": "Add vacation period",
+    "remove": "Remove period",
+    "tasks": "Choose when chores apply",
+    "mode": {
+      "always": "Always",
+      "regular": "Outside vacation only",
+      "vacation": "During vacation only"
+    },
+    "saved": "Vacation schedule saved.",
+    "loadFailed": "The vacation schedule could not be loaded.",
+    "saveFailed": "The vacation schedule could not be saved."
+  },
+  "mobileApp": {
+    "title": "OpenChore on your phone",
+    "install": "Install as an app",
+    "instructions": "Open the link in Chrome on your home Wi-Fi. Choose “Add to home screen” from the menu. The app opens to the profile picker.",
+    "httpsHelp": "Installing the app requires an HTTPS address with a certificate your phone trusts. Chrome may offer a shortcut over HTTP.",
+    "showQR": "Show QR code",
+    "hideQR": "Hide QR code",
+    "qrLabel": "QR code for the OpenChore profile picker",
+    "connectionLost": "OpenChore is unavailable. Check your home Wi-Fi connection.",
+    "retry": "Try again",
+    "overview": {
+      "title": "Family overview",
+      "pending": "Pending approvals and confirmations",
+      "backdated": "Chores with a late entry on the selected day",
+      "backup": "Latest saved backup",
+      "loading": "Loading…",
+      "unavailable": "Unavailable",
+      "noBackup": "No backups yet"
+    }
+  },
+  "backup": {
+    "title": "Backup & restore",
+    "confidential": "Backups contain private family data, photos, and PIN hashes. Keep ZIP files in a secure place.",
+    "saveNow": "Back up now",
+    "manualSaved": "The manual backup has been saved.",
+    "downloadSaved": "Download",
+    "downloadNamed": "Download {{name}}",
+    "restoreSaved": "Restore",
+    "restoreNamed": "Restore {{name}}",
+    "deleteNamed": "Delete {{name}}",
+    "size": "{{size}} {{unit}}",
+    "kinds": {
+      "automatic": "Automatic",
+      "manual": "Manual",
+      "before-restore": "Automatic before restore"
+    },
+    "restore": "Restore an existing backup",
+    "file": "Choose a backup ZIP",
+    "preview": "Validate backup",
+    "created": "Created {{date}} · OpenChore {{version}}",
+    "counts": "{{users}} profiles · {{chores}} chores · {{completions}} completions",
+    "schema": "Database schema {{upstream}} · Family Edition {{family}}",
+    "replace": "Restoring replaces the current database and media. OpenChore backs up the current state first. You will need to sign in again.",
+    "confirm": "Confirm restore",
+    "working": "Working…",
+    "restarting": "OpenChore is restoring the backup and restarting…",
+    "automatic": "Automatic backups",
+    "frequency": "Frequency",
+    "frequencies": {
+      "off": "Off",
+      "daily": "Daily",
+      "weekly": "Weekly on Mondays"
+    },
+    "time": "Server time",
+    "retention": "Keep automatic backups for this many days",
+    "save": "Save",
+    "saved": "Backup schedule saved.",
+    "stored": "Stored backups",
+    "empty": "There are no stored backups yet.",
+    "delete": "Delete",
+    "deleteConfirm": "Permanently delete the backup {{name}}?",
+    "errors": {
+      "error": "The backup operation could not be completed.",
+      "limit": "The backup exceeds the allowed size.",
+      "archive": "The backup is damaged or contains unsupported data.",
+      "version": "This backup or database version is incompatible with this server.",
+      "busy": "Another backup or restore operation is in progress.",
+      "preview": "Validate the backup again before confirming the restore.",
+      "not_empty": "Setup can restore a backup only on an empty installation.",
+      "missing": "The backup was not found.",
+      "schedule": "Check the time and retention period.",
+      "failed": "Restore failed. The previous installation is available.",
+      "waiting": "The server has not reported a result yet. Wait for the restart and open OpenChore again."
+    }
+  },
   "admin": {
     "activityTab": {
       "empty": "No activity yet",
@@ -267,19 +426,72 @@
       "ttsRegeneratedLabel": "Regenerated"
     },
     "exportConfig": {
-      "descriptionAfter": " of what is in the database now, to set up a fresh server.",
-      "descriptionBefore": "Download a ",
+      "description": "Select the sections to import or export. YAML contains the setup. Use a database backup for a full restore.",
+      "title": "Import & export configuration",
       "download": "Download config.yaml",
       "exporting": "Exporting…",
       "sections": {
+        "users": "Users and profiles",
         "chores": "Chores and schedules",
         "rewards": "Rewards",
-        "settings": "Settings",
-        "streak_rewards": "Streak milestones",
-        "users": "People"
+        "streak_rewards": "Streak bonuses",
+        "farm": "Farm, pet actions and prices",
+        "settings": "General settings"
       },
-      "sectionsLabel": "What to include",
-      "title": "Export configuration"
+      "sectionsLabel": "Sections",
+      "file": "Choose a YAML file",
+      "paste": "Or paste YAML text",
+      "mode": "Import mode",
+      "modes": {
+        "update": "Update existing entries and add missing entries",
+        "add": "Add missing entries only"
+      },
+      "preview": "Check import preview",
+      "checking": "Checking…",
+      "confirm": "Confirm and run import",
+      "importing": "Importing…",
+      "success": "Configuration imported. The backup is stored next to the database.",
+      "backup": "OpenChore creates a local database backup when you confirm.",
+      "count": "{{count}} {{status}}",
+      "status": {
+        "new": "New",
+        "changed": "Changed",
+        "unchanged": "Unchanged",
+        "conflict": "Conflicts"
+      },
+      "errors": {
+        "too_large": "The YAML file must be no larger than 256 KiB.",
+        "syntax": "The YAML syntax is invalid.",
+        "single_document": "The file must contain exactly one YAML document.",
+        "too_complex": "The YAML file contains too many fields or levels of nesting.",
+        "unsafe_yaml": "YAML anchors, aliases and explicit type tags are unsupported here.",
+        "invalid_key": "Invalid field name.",
+        "duplicate_key": "This field was supplied more than once.",
+        "unknown_field": "This field is unsupported.",
+        "type": "The value has the wrong type for this field.",
+        "invalid_value": "The value is invalid for this field.",
+        "unknown_setting": "This setting is unknown.",
+        "unknown_theme": "This design is unknown.",
+        "unknown_color": "This profile colour is unknown.",
+        "invalid_pin": "A new PIN must have 4 to 8 digits.",
+        "protected_role": "The role of an existing profile cannot be changed here.",
+        "admin_required": "An administrator profile is required for this entry.",
+        "missing_schedule_date": "Enter days of the week, a date or a recurrence.",
+        "unknown_user": "The assigned profile is missing or ambiguous.",
+        "ambiguous_match": "The match is ambiguous or the name is already in use.",
+        "missing_identity": "The export ID points to an entry that has been removed.",
+        "duplicate_entry": "Multiple YAML entries refer to the same entry.",
+        "protected_schedule": "The existing schedule has a different chore, profile or group assignment.",
+        "protected_owner": "The owner of an existing chore cannot be changed here.",
+        "protected_reward": "An existing regular reward and a pet action cannot be converted into each other here.",
+        "invalid_existing": "The currently stored value is invalid.",
+        "startup_only": "This setting is managed through server configuration.",
+        "stale_preview": "The preview is out of date. Check the import again.",
+        "backup_failed": "The local database backup could not be created. The import was stopped.",
+        "import_failed": "The configuration could not be imported.",
+        "invalid_request": "The request could not be read.",
+        "export_failed": "The configuration could not be exported."
+      }
     },
     "iconPicker": {
       "autoShort": "Auto",
@@ -327,6 +539,7 @@
       "toy": "Toys"
     },
     "kidsStatusTab": {
+      "taskDate": "Chore date",
       "allDone": "All done",
       "awaitingApproval_one": "{{count}} awaiting approval",
       "awaitingApproval_other": "{{count}} awaiting approval",
@@ -457,6 +670,7 @@
       "petAction": {
         "none": "Not a pet reward",
         "feed": "Feed (lots of food)",
+        "wash": "Wash (more joy)",
         "treat": "Treat (a little food, lots of joy)",
         "play": "Play (lots of joy)",
         "accessory": "Accessory",
@@ -1094,7 +1308,70 @@
       "yourColor": "Your colour"
     }
   },
+  "petPoints": {
+    "mode": "Farm mode",
+    "modes": {
+      "classic": "Classic points",
+      "separate": "Separate pet points",
+      "progress": "Progress mode"
+    },
+    "help": "Children earn pet points from paid chores and spend them on their animals.",
+    "title": "Pet points account",
+    "amount_one": "{{count}} pet point",
+    "amount_other": "{{count}} pet points",
+    "history": "Pet points history",
+    "empty": "Your first pet points will appear here.",
+    "insufficient": "You need more pet points for that.",
+    "wash": "Wash my animal",
+    "pausedGoal": "You now save pet points for your animal. You can stop this old goal to get your regular points back.",
+    "adoptLead": "Earn pet points by doing chores. Spend them on your animal’s care and accessories.",
+    "reasons": {
+      "chore_credit": "Chore points earned",
+      "chore_undo": "Chore undone",
+      "chore_restore": "Chore restored",
+      "chore_reversal": "Chore points reversed",
+      "redeem": "Spent on your animal",
+      "refund": "Pet points refunded"
+    }
+  },
+  "petAchievements": {
+    "setting": "Pets and care without spending reward points",
+    "help": "Care is free. Chores unlock accessories and new animals. A seven-day streak or a streak milestone unlocks fantasy animals.",
+    "saved": "Pet mode saved.",
+    "changed": "A grown-up changed pet mode. Check the reward again.",
+    "free": "No points needed",
+    "confirm": "Get it without points",
+    "locked": "Still locked",
+    "tasks_one": "Finish {{count}} more chore to unlock this.",
+    "tasks_other": "Finish {{count}} more chores to unlock this.",
+    "streak_one": "You need {{count}} more day for a seven-day streak. A streak milestone unlocks this too.",
+    "streak_other": "You need {{count}} more days for a seven-day streak. A streak milestone unlocks this too."
+  },
+  "rewardLimits": {
+    "days": "Allowed weekdays",
+    "noDays": "Leave all days unchecked to allow every day.",
+    "max_per_day": "Redemptions per child per day",
+    "max_per_week": "Redemptions per child per week",
+    "unlimited": "Unlimited",
+    "saveFailed": "Couldn't save the reward.",
+    "wait": "Wait",
+    "opens": "You can get this again on {{date}}."
+  },
+  "familyTablet": {
+    "title": "Family tablet",
+    "idle": "Sign children out after inactivity",
+    "backdate": "How far back children can mark chores done",
+    "backdateDays_zero": "Disabled",
+    "backdateDays_one": "{{count}} day",
+    "backdateDays_other": "{{count}} days",
+    "color": "Household light and dark mode",
+    "saved": "Tablet settings saved.",
+    "saveFailed": "Couldn't save tablet settings.",
+    "timeout": { "0": "Off", "15": "15 seconds", "20": "20 seconds", "30": "30 seconds", "60": "1 minute", "120": "2 minutes", "300": "5 minutes" },
+    "mode": { "auto": "Keep the original appearance", "light": "Always light", "dark": "Always dark", "system": "Follow device settings", "time": "Follow time of day (dark 7:30 pm–7:00 am)" }
+  },
   "kid": {
+    "finish": "Done",
     "chore": {
       "about": "About {{time}}",
       "before": "Before {{time}}",
@@ -1112,6 +1389,8 @@
       "later": "Later today",
       "left": "{{time}} left",
       "notDone": "Not done",
+      "backdated": "Marked done later",
+      "markBackdated": "Mark done for this day",
       "opensAt": "Opens at {{time}}",
       "opensAtLabel": "Opens at {{time}}",
       "opensIn": "Opens in {{time}}",
@@ -1310,6 +1589,8 @@
       "dayEmpty": "{{day}}: nothing to do",
       "dayLabel": "{{day}}: {{done}} of {{total}} done",
       "days": "Days this week",
+      "previous": "Previous week",
+      "next": "Next week",
       "emptyText": "Nothing on the list that day.",
       "emptyTitle": "A free day",
       "nextMilestone_one": "{{count}} more day to {{label}} (+{{points}} pts)",
@@ -1490,6 +1771,7 @@
         "joy": "{{sign}}{{count}} joy",
         "line": {
           "feed": "{{name}} gobbled it all up!",
+          "wash": "{{name}} is all clean!",
           "treat": "{{name}} loved the treat!",
           "play": "{{name}} had so much fun playing!",
           "accessory": "{{name}} looks amazing!",

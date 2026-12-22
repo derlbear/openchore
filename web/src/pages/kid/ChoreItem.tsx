@@ -13,6 +13,7 @@ interface ChoreItemProps {
   /** Read-aloud is on for this person. */
   tts?: boolean;
   onToggle?: () => void;
+  onUndo?: () => void;
   onPhoto?: () => void;
   /** Speak text (or play a recorded clip). */
   onSpeak?: (text: string, audioUrl?: string) => void;
@@ -27,7 +28,7 @@ export const choreDomId = (c: ScheduledChore) => `chore-${c.schedule_id}-${c.dat
  * One chore on a person's screen: the design's ChoreRow, plus what the old
  * card also carried — the description, a camera for adding photo proof, and swipe right to finish / left to undo.
  */
-export function ChoreItem({ chore, view, busy, tts, onToggle, onPhoto, onSpeak }: ChoreItemProps) {
+export function ChoreItem({ chore, view, busy, tts, onToggle, onUndo, onPhoto, onSpeak }: ChoreItemProps) {
   const { t } = useTranslation();
   const wrapRef = useRef<HTMLDivElement>(null);
   const swipe = useRef<{ x: number; y: number; active: boolean; dragging: boolean }>({ x: 0, y: 0, active: false, dragging: false });
@@ -112,6 +113,7 @@ export function ChoreItem({ chore, view, busy, tts, onToggle, onPhoto, onSpeak }
       onTouchEnd={onTouchEnd}
     >
       {readOnly ? <fieldset disabled className={s.readonly}>{row}</fieldset> : row}
+      {onUndo && <button type="button" className={s.linkBtn} onClick={onUndo} disabled={busy}>{t('familyTasks.undo')}</button>}
       {chore.description && view.state !== 'done' && (
         <p className={s.caption}>{chore.description}</p>
       )}

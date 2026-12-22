@@ -1,6 +1,20 @@
 import type { User, PersonColor, AuthSession, AuthProvider, LinkedIdentity, ScheduledChore, Chore, ChoreSchedule, PossiblePoints, OwnChore, OwnChoreInput, PointsData, PointBalance, PendingCompletion, Reward, RewardRedemption, RewardCommitment, SharedCommitmentPool, RedemptionHistory, UserStreakData, StreakRewardItem, ChoreTrigger, Webhook, WebhookDelivery, UserDecayConfig, APIToken, AIStatus, AIReviewResult, AIConfig, AIConnectionUpdate, AdminAuthConfig, AuthProviderInput, SignInOptions, Farm, Pet, PetItem, PetPick, PetSpecies, Leaderboard, FriendFarm, FriendGift, FriendLink, FriendsSettings, GoalCelebration } from './types';
 
+import type { FamilyPreferences } from './FamilyPreferences';
+import type { PetMode, PetPointsAccount } from './types';
+import type { FamilyTaskPlan, FamilyTaskReview, FamilyTaskAction } from './types';
+import { serverFetch } from './connection';
+
 const API_BASE = '/api';
+
+export type ConfigImportMode = 'update' | 'add';
+export type ConfigImportChange = {
+  path: string;
+  status: 'new' | 'changed' | 'unchanged' | 'conflict';
+  code?: string;
+};
+export type ConfigImportPreview = { token?: string; changes: ConfigImportChange[] };
+type ConfigImportInput = { yaml: string; sections: string[]; mode: ConfigImportMode };
 
 // Resize images client-side before uploading to avoid Nginx body size limits
 // and reduce upload time on mobile. Returns a JPEG file ≤ maxDim on longest side.
@@ -62,14 +76,27 @@ export function setBearerToken(token: string | null) {
 // out elsewhere) so the app can return to the profile picker.
 export const SESSION_EXPIRED_EVENT = 'openchore:session-expired';
 
+let pendingMutations = 0;
+export const hasPendingMutation = () => pendingMutations > 0;
+
 async function fetchWithAuth<T>(path: string, options: RequestInit = {}, skipContentType = false): Promise<T> {
+  const mutation = !!options.method && options.method !== 'GET';
+  if (mutation) pendingMutations++;
+  try {
+    return await authenticatedRequest<T>(path, options, skipContentType);
+  } finally {
+    if (mutation) pendingMutations--;
+  }
+}
+
+async function authenticatedRequest<T>(path: string, options: RequestInit, skipContentType: boolean): Promise<T> {
   const headers: Record<string, string> = {
     ...(skipContentType ? {} : { 'Content-Type': 'application/json' }),
     ...(bearerOverride ? { Authorization: `Bearer ${bearerOverride}` } : {}),
     ...options.headers as Record<string, string>,
   };
 
-  const resp = await fetch(`${API_BASE}${path}`, { ...options, headers, credentials: 'same-origin' });
+  const resp = await serverFetch(`${API_BASE}${path}`, { ...options, headers, credentials: 'same-origin' });
   if (resp.status === 401 && !bearerOverride) {
     window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   }
@@ -86,7 +113,7 @@ async function fetchPublic<T>(path: string, options: RequestInit = {}): Promise<
     'Content-Type': 'application/json',
     ...options.headers as Record<string, string>,
   };
-  const resp = await fetch(`${API_BASE}${path}`, { ...options, headers, credentials: 'same-origin' });
+  const resp = await serverFetch(`${API_BASE}${path}`, { ...options, headers, credentials: 'same-origin' });
   if (!resp.ok) {
     const err = await resp.json().catch(() => ({ error: 'Unknown error' }));
     throw new APIError(err.error || `HTTP error! status: ${resp.status}`, resp.status, err);
@@ -109,6 +136,12 @@ export interface LoginRequest {
 }
 
 export const api = {
+  family: {
+    preferences: () => fetchPublic<FamilyPreferences>('/family/preferences'),
+    savePreferences: (data: FamilyPreferences) => fetchWithAuth<FamilyPreferences>('/admin/family/preferences', {
+      method: 'PUT', body: JSON.stringify(data),
+    }),
+  },
   auth: {
     login: (req: LoginRequest) =>
       fetchPublic<AuthSession>('/auth/login', { method: 'POST', body: JSON.stringify(req) }),
@@ -196,6 +229,14 @@ export const api = {
     delete: (id: number) => fetchWithAuth(`/me/chores/${id}`, { method: 'DELETE' }),
   },
   chores: {
+    familyPlans: (id: number) => fetchWithAuth<FamilyTaskPlan[]>(`/chores/${id}/family-plans`),
+    createFamilyPlan: (id: number, plan: Omit<FamilyTaskPlan, 'id'>) =>
+      fetchWithAuth<FamilyTaskPlan>(`/chores/${id}/family-plans`, { method: 'POST', body: JSON.stringify(plan) }),
+    retireFamilyPlan: (id: number, plan: number) =>
+      fetchWithAuth(`/chores/${id}/family-plans/${plan}`, { method: 'DELETE' }),
+    familyReviews: () => fetchWithAuth<FamilyTaskReview[]>('/family/task-reviews'),
+    familyAction: (schedule: number, action: FamilyTaskAction) =>
+      fetchWithAuth(`/family/tasks/${schedule}/action`, { method: 'POST', body: JSON.stringify(action) }),
     list: () => fetchWithAuth<Chore[]>('/chores'),
     get: (id: number) => fetchWithAuth<Chore>(`/chores/${id}`),
     create: (data: Partial<Chore>) => fetchWithAuth<Chore>('/chores', {
@@ -286,9 +327,9 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify({ assignments }),
       }),
-    redeem: (id: number, pet?: PetPick) => fetchWithAuth<RewardRedemption>(`/rewards/${id}/redeem`, {
+    redeem: (id: number, pet?: PetPick, expectedPetMode?: PetMode) => fetchWithAuth<RewardRedemption>(`/rewards/${id}/redeem`, {
       method: 'POST',
-      ...(pet ? { body: JSON.stringify({ pet }) } : {}),
+      ...(pet || expectedPetMode ? { body: JSON.stringify({ pet, expected_pet_mode: expectedPetMode }) } : {}),
     }),
     listRedemptions: (userId: number) => fetchWithAuth<RedemptionHistory[]>(`/users/${userId}/redemptions`),
     undoRedemption: (redemptionId: number) => fetchWithAuth(`/redemptions/${redemptionId}`, { method: 'DELETE' }),
@@ -311,6 +352,7 @@ export const api = {
     unlink: (id: number) => fetchWithAuth(`/admin/friends/${id}`, { method: 'DELETE' }),
   },
   pets: {
+    points: () => fetchWithAuth<PetPointsAccount | null>('/me/pet-points'),
     // Servers before the empty-farm fix sent `pets: null` for a farm with no animals.
     farm: () => fetchWithAuth<Farm>('/pets').then(f => ({ ...f, pets: f.pets ?? [], graves: f.graves ?? [] })),
     mine: () => fetchWithAuth<{ enabled: boolean; pet: Pet | null }>('/me/pet'),
@@ -425,6 +467,14 @@ export const api = {
       if (!resp.ok) throw new Error('export failed');
       return resp.blob();
     },
+    previewConfigImport: (input: ConfigImportInput) =>
+      fetchWithAuth<ConfigImportPreview>('/admin/import-config/preview', {
+        method: 'POST', body: JSON.stringify(input),
+      }),
+    confirmConfigImport: (input: ConfigImportInput, token: string) =>
+      fetchWithAuth<ConfigImportPreview>('/admin/import-config/confirm', {
+        method: 'POST', body: JSON.stringify({ ...input, token }),
+      }),
   },
   setup: (data: { parent: { name: string; pin: string; color?: string }; children: { name: string; theme: string; color?: string }[]; chores: { title: string; icon: string; category: string; points_value: number }[] }) =>
     fetchPublic<{ admin: User; children: User[] }>('/setup', {

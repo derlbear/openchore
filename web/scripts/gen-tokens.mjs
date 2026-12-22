@@ -25,7 +25,9 @@ export function generate(tokens) {
   out.push('   Do not edit by hand: change tokens.json and run `npm run tokens`. */');
   out.push('');
   for (const theme of themes) {
-    const sel = theme === 'house' ? ':root, [data-theme="house"]' : `[data-theme="${theme}"]`;
+    const sel = theme === 'house' ? ':root, [data-theme="house"], [data-family-palette="house"]'
+      : theme === 'house-dark' ? '[data-theme="house-dark"], [data-family-palette="house-dark"]'
+      : `[data-theme="${theme}"]:not([data-family-palette])`;
     const name = tokens.color.themes.find((t) => t.id === theme).name;
     out.push(`/* ${name} */`);
     out.push(`${sel} {`);

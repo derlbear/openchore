@@ -1,7 +1,10 @@
 package config
 
+import "gopkg.in/yaml.v3"
+
 // Config represents the top-level YAML configuration file.
 type Config struct {
+	Origin        string               `yaml:"origin,omitempty"`
 	Users         []UserConfig         `yaml:"users,omitempty"`
 	Chores        []ChoreConfig        `yaml:"chores,omitempty"`
 	Rewards       []RewardConfig       `yaml:"rewards,omitempty"`
@@ -10,6 +13,21 @@ type Config struct {
 	AI            *AIConfig            `yaml:"ai,omitempty"`
 	Webhooks      *WebhooksConfig      `yaml:"webhooks,omitempty"`
 	Auth          *AuthConfig          `yaml:"auth,omitempty"`
+	Farm          *FarmConfig          `yaml:"farm,omitempty"`
+	FamilyTablet  *TabletConfig        `yaml:"family_tablet,omitempty"`
+	document      *yaml.Node
+}
+
+type FarmConfig struct {
+	Enabled   *bool   `yaml:"enabled,omitempty"`
+	Mode      *string `yaml:"mode,omitempty"`
+	DeathDays *int    `yaml:"death_days,omitempty"`
+}
+
+type TabletConfig struct {
+	IdleSeconds  *int    `yaml:"idle_seconds,omitempty" json:"idle_seconds"`
+	ColorMode    *string `yaml:"color_mode,omitempty" json:"color_mode"`
+	BackdateDays *int    `yaml:"backdate_days,omitempty" json:"backdate_days"`
 }
 
 // AuthConfig holds runtime authentication settings. Unlike the seed sections
@@ -101,6 +119,7 @@ type AIConfig struct {
 }
 
 type UserConfig struct {
+	ID   int64  `yaml:"id,omitempty"`
 	Name string `yaml:"name"`
 	Role string `yaml:"role"`
 	// Pin is a 4-8 digit profile PIN, hashed on seed. Admin profiles need
@@ -114,39 +133,97 @@ type UserConfig struct {
 	// lilac, sand). Empty assigns the next free one.
 	Color  string `yaml:"color,omitempty"`
 	Avatar string `yaml:"avatar,omitempty"`
+	Paused *bool  `yaml:"paused,omitempty"`
 }
 
 type ChoreConfig struct {
-	Title            string           `yaml:"title"`
-	Icon             string           `yaml:"icon,omitempty"`
-	Category         string           `yaml:"category"`
-	Points           int              `yaml:"points"`
-	MissedPenalty    int              `yaml:"missed_penalty,omitempty"`
-	RequiresApproval bool             `yaml:"requires_approval,omitempty"`
-	RequiresPhoto    bool             `yaml:"requires_photo,omitempty"`
-	AutoComplete     bool             `yaml:"auto_complete,omitempty"`
-	PhotoSource      string           `yaml:"photo_source,omitempty"`
-	Schedules        []ScheduleConfig `yaml:"schedules,omitempty"`
+	FamilyPlans      []FamilyPlanConfig `yaml:"family_plans,omitempty"`
+	ID               int64              `yaml:"id,omitempty"`
+	Title            string             `yaml:"title"`
+	Owner            string             `yaml:"owner,omitempty"`
+	OwnerID          int64              `yaml:"owner_id,omitempty"`
+	Description      string             `yaml:"description,omitempty"`
+	EstimatedMinutes *int               `yaml:"estimated_minutes,omitempty"`
+	Icon             string             `yaml:"icon,omitempty"`
+	Category         string             `yaml:"category"`
+	Points           int                `yaml:"points"`
+	MissedPenalty    int                `yaml:"missed_penalty,omitempty"`
+	RequiresApproval bool               `yaml:"requires_approval,omitempty"`
+	RequiresPhoto    bool               `yaml:"requires_photo,omitempty"`
+	AutoComplete     bool               `yaml:"auto_complete,omitempty"`
+	PhotoSource      string             `yaml:"photo_source,omitempty"`
+	Schedules        []ScheduleConfig   `yaml:"schedules,omitempty"`
+}
+
+type FamilyPlanConfig struct {
+	ID         int64                `yaml:"id,omitempty"`
+	Mode       string               `yaml:"mode"`
+	Anchor     string               `yaml:"anchor,omitempty"`
+	Weeks      int                  `yaml:"weeks"`
+	FirstDay   int                  `yaml:"first_day"`
+	LastDay    int                  `yaml:"last_day"`
+	Target     int                  `yaml:"target"`
+	ActiveFrom string               `yaml:"active_from,omitempty"`
+	Members    []FamilyMemberConfig `yaml:"members"`
+}
+
+type FamilyMemberConfig struct {
+	AssignTo   string `yaml:"assign_to"`
+	AssignToID int64  `yaml:"assign_to_id,omitempty"`
+	Points     int    `yaml:"points"`
 }
 
 type ScheduleConfig struct {
-	AssignTo         string   `yaml:"assign_to"`
-	Days             []string `yaml:"days,omitempty"`
-	AvailableAt      string   `yaml:"available_at,omitempty"`
-	DueBy            string   `yaml:"due_by,omitempty"`
-	Expiry           string   `yaml:"expiry,omitempty"`
-	ExpiryPoints     int      `yaml:"expiry_points,omitempty"`
-	PointsMultiplier float64  `yaml:"points_multiplier,omitempty"`
+	ID                 int64    `yaml:"id,omitempty"`
+	IDs                []int64  `yaml:"ids,omitempty"`
+	AssignTo           string   `yaml:"assign_to"`
+	AssignToID         int64    `yaml:"assign_to_id,omitempty"`
+	AssignmentType     string   `yaml:"assignment_type,omitempty"`
+	FCFSGroup          string   `yaml:"fcfs_group,omitempty"`
+	Days               []string `yaml:"days,omitempty"`
+	SpecificDate       string   `yaml:"specific_date,omitempty"`
+	StartDate          string   `yaml:"start_date,omitempty"`
+	EndDate            string   `yaml:"end_date,omitempty"`
+	RecurrenceInterval *int     `yaml:"recurrence_interval,omitempty"`
+	RecurrenceStart    string   `yaml:"recurrence_start,omitempty"`
+	AvailableAt        string   `yaml:"available_at,omitempty"`
+	DueBy              string   `yaml:"due_by,omitempty"`
+	Expiry             string   `yaml:"expiry,omitempty"`
+	ExpiryPoints       int      `yaml:"expiry_points,omitempty"`
+	PointsMultiplier   float64  `yaml:"points_multiplier,omitempty"`
 }
 
 type RewardConfig struct {
-	Name  string `yaml:"name"`
-	Icon  string `yaml:"icon,omitempty"`
-	Cost  int    `yaml:"cost"`
-	Stock int    `yaml:"stock,omitempty"`
+	ID             int64                    `yaml:"id,omitempty"`
+	Name           string                   `yaml:"name"`
+	Description    string                   `yaml:"description,omitempty"`
+	Icon           string                   `yaml:"icon,omitempty"`
+	Cost           int                      `yaml:"cost"`
+	Stock          int                      `yaml:"stock,omitempty"`
+	Active         *bool                    `yaml:"active,omitempty"`
+	Shareable      *bool                    `yaml:"shareable,omitempty"`
+	PetAction      string                   `yaml:"pet_action,omitempty"`
+	PetItem        string                   `yaml:"pet_item,omitempty"`
+	Limits         *RewardLimitsConfig      `yaml:"limits,omitempty"`
+	Assignments    []RewardAssignmentConfig `yaml:"assignments,omitempty"`
+	exportedStock  bool
+	unlimitedStock bool
+}
+
+type RewardLimitsConfig struct {
+	AllowedDays []string `yaml:"allowed_days"`
+	MaxPerDay   *int     `yaml:"max_per_day,omitempty"`
+	MaxPerWeek  *int     `yaml:"max_per_week,omitempty"`
+}
+
+type RewardAssignmentConfig struct {
+	AssignTo   string `yaml:"assign_to"`
+	AssignToID int64  `yaml:"assign_to_id,omitempty"`
+	Cost       *int   `yaml:"cost"`
 }
 
 type StreakRewardConfig struct {
+	ID          int64  `yaml:"id,omitempty"`
 	Days        int    `yaml:"days"`
 	BonusPoints int    `yaml:"bonus_points"`
 	Label       string `yaml:"label"`

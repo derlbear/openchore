@@ -4,19 +4,19 @@
 
 **Aufgaben, Punkte und Belohnungen fürs Familientablet und Android im Heimnetz.**
 
-[![Family Edition Build](https://github.com/derlbear/openchore/actions/workflows/build.yml/badge.svg?branch=family-edition)](https://github.com/derlbear/openchore/actions/workflows/build.yml?query=branch%3Afamily-edition)
+[![Family Edition Build](https://github.com/derlbear/openchore/actions/workflows/build-family-edition.yml/badge.svg?branch=main)](https://github.com/derlbear/openchore/actions/workflows/build-family-edition.yml?query=branch%3Amain)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[**Family-Edition-Branch**](https://github.com/derlbear/openchore/tree/family-edition) ·
-[**Anleitung**](https://github.com/derlbear/openchore/blob/family-edition/docs/family-edition.md) ·
-[**Projektkontext**](https://github.com/derlbear/openchore/blob/family-edition/docs/PROJECT-CONTEXT.md) ·
+[**Entwicklungsbranch**](https://github.com/derlbear/openchore/tree/main) ·
+[**Anleitung**](https://github.com/derlbear/openchore/blob/main/docs/family-edition.md) ·
+[**Projektkontext**](https://github.com/derlbear/openchore/blob/main/docs/PROJECT-CONTEXT.md) ·
 [**Originalprojekt**](https://github.com/liftedkilt/openchore)
 
 </div>
 
 ## Was die Family Edition ergänzt
 
-Die Family Edition baut auf [OpenChore von liftedkilt](https://github.com/liftedkilt/openchore) auf. Ihre Erweiterungen liegen auf dem Branch [`family-edition`](https://github.com/derlbear/openchore/tree/family-edition).
+Die Family Edition baut auf [OpenChore von liftedkilt](https://github.com/liftedkilt/openchore) auf. Ihre Erweiterungen liegen auf dem Branch [`main`](https://github.com/derlbear/openchore/tree/main).
 
 | Bereich | Erweiterungen im Fork |
 | --- | --- |
@@ -27,7 +27,7 @@ Die Family Edition baut auf [OpenChore von liftedkilt](https://github.com/lifted
 | Konfiguration und Sicherung | YAML-Import mit Vorschau und Export. Manuelle und automatische ZIP-Sicherungen mit Datenbank und lokalen Medien. Auf einer leeren Installation lässt sich ein Backup direkt im Einrichtungsassistenten wiederherstellen. |
 | Elternübersicht | Offene Freigaben, Nachträge zum gewählten Tag und die letzte gespeicherte Sicherung an einer Stelle. |
 
-Für eine Family-Edition-Installation verwende die Fork-Images `ghcr.io/derlbear/openchore/api` und `ghcr.io/derlbear/openchore/web` für AMD64 oder ARM64. Die [Anleitung zur Testinstallation](https://github.com/derlbear/openchore/blob/family-edition/docs/family-edition.md#erste-testinstallation) erklärt Image-Tags und die Übernahme bestehender Daten.
+Für eine Family-Edition-Installation verwende die Fork-Images `ghcr.io/derlbear/openchore/api` und `ghcr.io/derlbear/openchore/web` für AMD64 oder ARM64. Die [Anleitung zur Testinstallation](https://github.com/derlbear/openchore/blob/main/docs/family-edition.md#erste-testinstallation) erklärt Image-Tags und die Übernahme bestehender Daten.
 
 ## Das Originalprojekt im Überblick
 

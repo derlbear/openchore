@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { SkinScope, TabBar, useMinuteClock, type TabId } from '../../design';
 import { useAuth } from '../../AuthContext';
 import { useTheme } from '../../ThemeContext';
+import { useFamilyPreferences } from '../../FamilyPreferences';
+import { localDateStr } from '../../utils';
 import { api } from '../../api';
 import type { ScheduledChore } from '../../types';
 import { useThemeSound } from '../../hooks/useThemeSound';
@@ -45,6 +47,7 @@ interface Celebrating { chore: ScheduledChore; points: number }
 export const KidApp: React.FC = () => {
   const { t } = useTranslation();
   const { user, setUser, signOut, isAdmin, refresh } = useAuth();
+  const { preferences } = useFamilyPreferences();
   const { skin, color, setSkin, setColor } = useTheme();
   const { playComplete, playAllDone } = useThemeSound();
   const { speak, stop } = useTextToSpeech();
@@ -99,9 +102,12 @@ export const KidApp: React.FC = () => {
     [data.chores, data.today],
   );
   const { bonusOpen, requiredDone } = gates(todayChores);
+  const earliest = new Date(`${data.today}T12:00:00`);
+  earliest.setDate(earliest.getDate() - preferences.backdate_days);
+  const earliestDate = isAdmin ? '0001-01-01' : localDateStr(earliest);
   const viewOf = useCallback((c: ScheduledChore): ChoreView => choreView(c, {
-    now, today: data.today, bonusOpen, requiredDone, t,
-  }), [now, data.today, bonusOpen, requiredDone, t]);
+    now, today: data.today, bonusOpen, requiredDone, earliestDate, t,
+  }), [now, data.today, bonusOpen, requiredDone, earliestDate, t]);
 
   // The whole day done: the skin's fanfare (not on first load).
   // Optional chores never hold up the fanfare (unless they're all there is).
@@ -130,7 +136,7 @@ export const KidApp: React.FC = () => {
   }, [playComplete]);
 
   const onToggle = useCallback(async (c: ScheduledChore, view: ChoreView) => {
-    const result = await data.toggle(c, { retry: view.retry });
+    const result = await data.toggle(c, { retry: view.retry, undo: view.undo });
     if (result.needsPhoto) setPhotoChore(c);
     if (result.finished) celebrate(c);
   }, [data, celebrate]);
@@ -181,24 +187,23 @@ export const KidApp: React.FC = () => {
 
   if (!user) return null;
 
-  const topBar = (
-    <TopBar
-      user={user}
-      balance={data.points?.balance ?? 0}
-      onMe={() => setMeOpen(true)}
-      onManage={isAdmin ? toManage : undefined}
-    />
-  );
   const onOwnTasks = (date?: string) => setOwnTasks({ date });
-  const shared = { user, data, topBar, viewOf, tts, onToggle, onPhoto: setPhotoChore, onSpeak: speakOrPlay, onOwnTasks };
+  const shared = { user, data, viewOf, tts, onToggle, onPhoto: setPhotoChore, onSpeak: speakOrPlay, onOwnTasks };
 
   return (
     <SkinScope skin={skin} color={color} className={s.root}>
       <main className={s.main}>
+        <TopBar
+          user={user}
+          balance={data.points?.balance ?? 0}
+          onMe={() => setMeOpen(true)}
+          onManage={isAdmin ? toManage : undefined}
+          onFinish={logout}
+        />
         <Routes>
           <Route index element={<TodayScreen {...shared} now={now} onFarm={() => setFarmOpen(true)} onBoard={() => setBoardOpen(true)} />} />
           <Route path="week" element={<WeekScreen {...shared} />} />
-          <Route path="rewards" element={<RewardsScreen user={user} data={data} topBar={topBar} onRedeemed={playComplete} onFarm={() => setFarmOpen(true)} />} />
+          <Route path="rewards" element={<RewardsScreen user={user} data={data} onRedeemed={playComplete} onFarm={() => setFarmOpen(true)} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
@@ -259,7 +264,7 @@ export const KidApp: React.FC = () => {
         />
       )}
 
-      {farmOpen && <FarmSheet user={user} data={data} onClose={() => setFarmOpen(false)} />}
+      {farmOpen && data.farm?.enabled && <FarmSheet user={user} data={data} onClose={() => setFarmOpen(false)} />}
       {boardOpen && <LeaderboardSheet user={user} initial={data.leaderboard} onClose={() => setBoardOpen(false)} />}
 
       {ownTasks && (

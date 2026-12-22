@@ -416,7 +416,7 @@ func TestWriteWeeklySummaries(t *testing.T) {
 	kidID := env.createChild(t, "Kid")
 	env.createChild(t, "Idle") // no chores: nothing to summarize
 
-	// Some activity last week.
+	// A parent records activity from last week, outside the child's backdate window.
 	thisMonday, _ := time.ParseInLocation(model.DateFormat, mondayOf(time.Now()), time.Local)
 	lastWed := thisMonday.AddDate(0, 0, -5).Format(model.DateFormat)
 	resp := env.expectStatus(t, "POST", "/api/chores", map[string]any{"title": "Dishes", "category": "core"}, adminHeaders(), http.StatusCreated)
@@ -427,7 +427,7 @@ func TestWriteWeeklySummaries(t *testing.T) {
 	var sched map[string]any
 	decodeBody(t, resp, &sched)
 	env.expectStatus(t, "POST", fmt.Sprintf("/api/schedules/%d/complete", int(sched["id"].(float64))),
-		map[string]any{"completion_date": lastWed}, childHeaders(kidID), http.StatusCreated).Body.Close()
+		map[string]any{"completion_date": lastWed, "completed_by": kidID}, adminHeaders(), http.StatusCreated).Body.Close()
 
 	mondayAfternoon := thisMonday.Add(13 * time.Hour)
 

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
+import { RewardPrice } from '../PetPoints';
 import { PET_COLORS, PET_SPECIES, type Pet, type PetSpecies, type Reward } from '../../../types';
 import { Sheet } from '../Sheet';
 import { FarmAnimal } from './FarmAnimal';
@@ -54,7 +55,7 @@ export function PetLookSheet({ pet, reward, busy, onConfirm, onClose }: PetLookS
 
       <div className={k.sheetActions}>
         <button type="button" className={k.primaryAction} disabled={unchanged || busy} onClick={() => onConfirm({ species, color })}>
-          {t('kid.farm.pick.confirm', { count: reward.effective_cost })}
+          <RewardPrice reward={reward} confirm />
         </button>
       </div>
     </Sheet>

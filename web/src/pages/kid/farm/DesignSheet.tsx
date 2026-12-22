@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useTranslation } from 'react-i18next';
+import { RewardPrice } from '../PetPoints';
 import { PET_ITEM_SLOTS, type Pet, type PetItemSlot, type Reward } from '../../../types';
 import { Sheet } from '../Sheet';
 import { FarmAnimal, petPicture } from './FarmAnimal';
@@ -153,7 +154,7 @@ export function DesignSheet({ pet, reward, busy, onConfirm, onClose }: DesignShe
   };
 
   return (
-    <Sheet title={t('kid.farm.design.title')} onClose={onClose} className={s.sheet}>
+    <Sheet title={t('kid.farm.design.title')} onClose={onClose} className={s.sheet} keepSession>
       <p className={s.hint}>{t('kid.farm.design.lead')}</p>
       <div className={s.designRow}>
         <canvas
@@ -219,7 +220,7 @@ export function DesignSheet({ pet, reward, busy, onConfirm, onClose }: DesignShe
       <div className={k.sheetActions}>
         <button type="button" className={k.primaryAction} disabled={empty || busy}
           onClick={() => onConfirm({ slot, image: preview })}>
-          {t('kid.farm.pick.confirm', { count: reward.effective_cost })}
+          <RewardPrice reward={reward} confirm />
         </button>
       </div>
     </Sheet>

@@ -12,7 +12,7 @@ export type HouseTheme = 'house' | 'house-dark';
 export type ThemeId = Skin | HouseTheme;
 
 /** How a HouseScope picks between House and House Dark. */
-export type HouseMode = 'auto' | 'light' | 'dark';
+export type HouseMode = 'auto' | 'light' | 'dark' | 'system' | 'time';
 
 /** A person's colour key (stored in `users.color`), not a hex value. */
 export type PersonColor = 'coral' | 'mint' | 'butter' | 'sky' | 'rose' | 'leaf' | 'lilac' | 'sand';
