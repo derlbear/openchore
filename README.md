@@ -20,12 +20,14 @@ Die Family Edition baut auf [OpenChore von liftedkilt](https://github.com/lifted
 
 | Bereich | Erweiterungen im Fork |
 | --- | --- |
-| Tablet und Android | **Fertig** führt zur Profilauswahl zurück, auch bei Profilen ohne PIN. Dazu kommen ein einstellbarer Inaktivitätstimer, ein globaler Hell-/Dunkelmodus und eine installierbare Web-App mit QR-Code und Profilauswahl beim Start. |
+| Tablet und Android | **Fertig** meldet Kinder und Eltern aus ihrer persönlichen Ansicht ab und führt zur Profilauswahl zurück. Dazu kommen ein einstellbarer Inaktivitätstimer für Kinder, ein globaler Hell-/Dunkelmodus und eine installierbare Web-App mit QR-Code und Profilauswahl beim Start. |
 | Flexible und gemeinsame Aufgaben | Aufgaben lassen sich innerhalb eines Zeitraums auch mehrmals erledigen. Bei Gemeinschaftsaufgaben bestätigen Beteiligte ihre Mitarbeit und erhalten ihre eigenen Punkte. |
+| Ferienplan | Für festgelegte Ferienzeiten lässt sich pro Aufgabe wählen, ob sie immer, nur außerhalb oder nur während der Ferien gilt. Ausgeblendete Aufgaben verursachen keine Abzüge und blockieren keine Punktefreigaben oder Serien. |
 | Nachträge und Serien | Kinder können standardmäßig Aufgaben vom Vortag nachtragen. Eltern können ältere Erledigungen korrigieren. Erreichte Serienmeilensteine werden automatisch gutgeschrieben. |
 | Bauernhof und Belohnungen | Der Bauernhof unterstützt klassische Punkte, getrennte Tierpunkte oder einen Fortschrittsmodus. Belohnungen lassen sich auf Wochentage sowie Tages- und Wochenlimits begrenzen. |
 | Konfiguration und Sicherung | YAML-Import mit Vorschau und Export. Manuelle und automatische ZIP-Sicherungen mit Datenbank und lokalen Medien. Auf einer leeren Installation lässt sich ein Backup direkt im Einrichtungsassistenten wiederherstellen. |
 | Elternübersicht | Offene Freigaben, Nachträge zum gewählten Tag und die letzte gespeicherte Sicherung an einer Stelle. |
+| Verwaltung | Sieben Untermenüs statt einer langen Einstellungsseite. Ungespeicherte Eingaben bleiben beim Wechsel zwischen den Untermenüs erhalten. |
 
 Für eine Family-Edition-Installation verwende die Fork-Images `ghcr.io/derlbear/openchore/api` und `ghcr.io/derlbear/openchore/web` für AMD64 oder ARM64. Die [Anleitung zur Testinstallation](https://github.com/derlbear/openchore/blob/main/docs/family-edition.md#erste-testinstallation) erklärt Image-Tags und die Übernahme bestehender Daten.
 
