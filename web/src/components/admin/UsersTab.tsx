@@ -317,6 +317,17 @@ export const UsersTab: React.FC = () => {
                   </span>
                 </div>
                 <div className={clsx(ui.rowActions, styles.actions)}>
+                  {u.role === 'admin' && <label className={ui.field}>
+                    <span><input type="checkbox" checked={!u.admin_only} onChange={async event => {
+                      try {
+                        await api.users.update(u.id, { admin_only: !event.target.checked });
+                        await load();
+                      } catch {
+                        await load();
+                      }
+                    }} /> {t('participation.label')}</span>
+                    <span className={ui.help}>{t('participation.help')}</span>
+                  </label>}
                   {u.has_pin && (
                     <button
                       type="button"

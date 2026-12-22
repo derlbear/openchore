@@ -345,7 +345,7 @@ export const RewardsTab: React.FC = () => {
   const [expandedAssignments, setExpandedAssignments] = useState<number | null>(null);
 
   const load = useCallback(async () => {
-    const [r, sr, u] = await Promise.all([api.rewards.listAll(), api.streaks.listRewards(), api.users.list()]);
+    const [r, sr, u] = await Promise.all([api.rewards.listAll(), api.streaks.listRewards(), api.users.participants()]);
     setRewards(r);
     setStreakRewards(sr);
     setUsers(u);

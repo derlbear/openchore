@@ -482,12 +482,13 @@ func updatePersonTool() *Tool {
 			"role":       enum("admin (parent) or child.", "admin", "child"),
 			"age":        integer("Age in years."),
 			"avatar_url": str("Avatar image URL."),
+			"admin_only": boolean("Administrator without a personal chore profile."),
 			"theme":      enum("App look.", "sunroom", "blocks", "tint"),
 			"color":      enum("Person colour.", "coral", "mint", "butter", "sky", "rose", "leaf", "lilac", "sand"),
 		}, "id"),
 		Run: func(ctx context.Context, c *caller, a Args) (any, error) {
 			id, _ := a.Int("id")
-			body := a.pick("name", "role", "age", "avatar_url", "theme", "color")
+			body := a.pick("name", "role", "age", "avatar_url", "theme", "color", "admin_only")
 			if len(body) == 0 {
 				return nil, fmt.Errorf("nothing to change")
 			}

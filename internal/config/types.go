@@ -119,9 +119,10 @@ type AIConfig struct {
 }
 
 type UserConfig struct {
-	ID   int64  `yaml:"id,omitempty"`
-	Name string `yaml:"name"`
-	Role string `yaml:"role"`
+	AdminOnly *bool  `yaml:"admin_only,omitempty"`
+	ID        int64  `yaml:"id,omitempty"`
+	Name      string `yaml:"name"`
+	Role      string `yaml:"role"`
 	// Pin is a 4-8 digit profile PIN, hashed on seed. Admin profiles need
 	// a PIN (or a linked account) to sign in.
 	Pin string `yaml:"pin,omitempty"`

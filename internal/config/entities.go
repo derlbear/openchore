@@ -64,6 +64,7 @@ func (m *merger) mergeUsers() error {
 		if u.Paused != nil {
 			values["paused"] = flag(*u.Paused)
 		}
+		role := u.Role
 		defaults := columns{}
 		if id == 0 {
 			if u.Role != "" {
@@ -83,15 +84,20 @@ func (m *merger) mergeUsers() error {
 				}
 				defaults["pin_hash"], defaults["pin_length"] = string(hash), len(u.Pin)
 			}
-		} else if u.Role != "" && m.mode != ModeAdd {
-			var role string
+		} else if m.mode != ModeAdd {
 			if err := m.db.QueryRowContext(m.ctx, "SELECT role FROM users WHERE id=?", id).Scan(&role); err != nil {
 				return err
 			}
-			if role != u.Role {
+			if u.Role != "" && role != u.Role {
 				m.conflict(path+".role", "protected_role")
 				continue
 			}
+		}
+		if u.AdminOnly != nil && (id == 0 || m.mode != ModeAdd) {
+			if *u.AdminOnly && role != model.RoleAdmin {
+				return fieldError(path+".admin_only", "invalid_value")
+			}
+			values["admin_only"] = flag(*u.AdminOnly)
 		}
 		if _, err := m.entity("users", path, id, u.ID, values, defaults); err != nil {
 			return err

@@ -35,13 +35,22 @@ func (s *Store) ActOnFamilyTask(ctx context.Context, schedule, caller int64, adm
 	a := taskAction{ctx: ctx, tx: tx, action: input, today: now.Format(model.DateFormat), admin: admin}
 	var paused bool
 	err = tx.QueryRowContext(ctx, `SELECT `+taskPlanColumns+`,m.schedule_id,m.user_id,m.points,
-		c.category,c.requires_approval,c.requires_photo,c.auto_complete,u.paused
+		c.category,c.requires_approval,c.requires_photo,c.auto_complete,(u.paused OR u.admin_only)
 		FROM family_task_members m JOIN family_task_plans p ON p.id=m.plan_id JOIN chores c ON c.id=p.chore_id
 		JOIN users u ON u.id=m.user_id
 		WHERE m.schedule_id=?`, schedule).Scan(append(scanPlan(&a.plan), &a.member.ScheduleID, &a.member.UserID, &a.member.Points,
 		&a.category, &a.approval, &a.photo, &a.automatic, &paused)...)
 	if err != nil {
 		return err
+	}
+	if input.Action == "submit" || input.Action == "confirm" {
+		var inactive bool
+		if err := tx.QueryRowContext(ctx, "SELECT admin_only FROM users WHERE id=?", a.member.UserID).Scan(&inactive); err != nil {
+			return err
+		}
+		if inactive {
+			return ErrFamilyTaskForbidden
+		}
 	}
 	if !admin && (caller != a.member.UserID || a.automatic || paused) {
 		return ErrFamilyTaskForbidden
@@ -55,6 +64,13 @@ func (s *Store) ActOnFamilyTask(ctx context.Context, schedule, caller int64, adm
 	}
 	if !allowed {
 		return ErrFamilyTaskConflict
+	}
+	dates, err := participationDates(ctx, tx, a.member.UserID, []string{a.action.Date})
+	if err != nil {
+		return err
+	}
+	if len(dates) == 0 && (input.Action == "submit" || input.Action == "confirm") {
+		return ErrFamilyTaskForbidden
 	}
 	var ok bool
 	a.window, ok = a.plan.Window(a.action.Date)
@@ -110,7 +126,7 @@ func (a taskAction) submit() error {
 		return err
 	}
 	if _, err := a.tx.ExecContext(a.ctx, `INSERT INTO family_task_participation(attempt_id,schedule_id,points,state)
-		SELECT ?,m.schedule_id,m.points,CASE WHEN m.user_id=? THEN 'confirmed' WHEN e.completion_id IS NOT NULL THEN 'excluded' ELSE 'waiting' END
+		SELECT ?,m.schedule_id,m.points,CASE WHEN m.user_id=? THEN 'confirmed' WHEN e.completion_id IS NOT NULL OR EXISTS (SELECT 1 FROM users u WHERE u.id=m.user_id AND u.admin_only=1) THEN 'excluded' ELSE 'waiting' END
 		FROM family_task_members m LEFT JOIN family_task_excuses e ON e.schedule_id=m.schedule_id AND e.window_start=?
 		WHERE m.plan_id=? AND (?='joint' OR m.schedule_id=?)`,
 		id, a.member.UserID, a.window.Start, a.plan.ID, a.plan.Mode, a.member.ScheduleID); err != nil {
@@ -231,6 +247,9 @@ type taskCredit struct {
 }
 
 func (a taskAction) advance(id int64, date string, force bool) error {
+	if _, err := a.tx.ExecContext(a.ctx, `UPDATE family_task_participation SET state='excluded' WHERE attempt_id=? AND completion_id IS NULL AND schedule_id IN (SELECT m.schedule_id FROM family_task_members m JOIN users u ON u.id=m.user_id WHERE u.admin_only=1)`, id); err != nil {
+		return err
+	}
 	var waiting, confirmed int
 	if err := a.tx.QueryRowContext(a.ctx, `SELECT COUNT(*) FILTER(WHERE state='waiting'),COUNT(*) FILTER(WHERE state='confirmed')
 		FROM family_task_participation WHERE attempt_id=?`, id).Scan(&waiting, &confirmed); err != nil {

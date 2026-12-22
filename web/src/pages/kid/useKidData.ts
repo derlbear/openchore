@@ -140,7 +140,7 @@ export function useKidData(user: User | null, opts: { week: boolean; rewards: bo
   const hasPot = !!points?.active_commitments.some(c => c.pool);
   useEffect(() => {
     if (!hasPot || people.length) return;
-    api.users.list().then(setPeople).catch(() => {});
+    api.users.participants().then(setPeople).catch(() => {});
   }, [hasPot, people.length]);
 
   const reloadChores = useCallback(async () => {

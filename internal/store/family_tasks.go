@@ -85,7 +85,7 @@ func InsertFamilyTaskPlan(ctx context.Context, db FamilyTaskDB, p *model.FamilyT
 	}
 	for _, m := range p.Members {
 		var role string
-		if err := db.QueryRowContext(ctx, "SELECT role FROM users WHERE id=?", m.UserID).Scan(&role); err != nil {
+		if err := db.QueryRowContext(ctx, "SELECT role FROM users WHERE id=? AND admin_only=0", m.UserID).Scan(&role); err != nil {
 			return err
 		}
 		if role != model.RoleChild {

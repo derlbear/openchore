@@ -108,7 +108,7 @@ export const App: React.FC = () => {
         <Route path="/ambient" element={<AmbientDashboard />} />
         <Route
           path="/*"
-          element={user ? <Dashboard /> : <SignedOut />}
+          element={user?.admin_only ? <Navigate to="/admin/dashboard" replace /> : user ? <Dashboard /> : <SignedOut />}
         />
       </Routes>
     </React.Suspense>

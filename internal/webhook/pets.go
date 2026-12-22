@@ -104,7 +104,7 @@ func (pc *PetChecker) catchUp(ctx context.Context, p *model.Pet, yesterday strin
 	for d := start; !d.After(end); d = d.AddDate(0, 0, 1) {
 		date := d.Format(model.DateFormat)
 		var res pet.DayResult
-		if user.Paused {
+		if user.Paused || user.AdminOnly {
 			// Paused is a current flag with no history; treat the whole
 			// catch-up window as paused, the same way the penalty checker does.
 			res.Paused = true

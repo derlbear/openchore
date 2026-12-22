@@ -164,7 +164,7 @@ export const AmbientDashboard: React.FC = () => {
     try {
       fetchPublicUserData<Farm>('/pets').then(setFarm).catch(() => setFarm(null));
       fetchPublicUserData<Leaderboard>('/leaderboard/household').then(setBoard).catch(() => setBoard(null));
-      const users: User[] = await api.users.list();
+      const users: User[] = await api.users.participants();
       const today = localDateStr(new Date());
       const results = await Promise.allSettled(users.filter((u) => !u.paused).map((u) => loadPerson(u, today)));
       setPeople(

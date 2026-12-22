@@ -168,6 +168,7 @@ export const api = {
   },
   users: {
     list: () => fetchPublic<User[]>('/users'),
+    participants: () => fetchPublic<User[]>('/users').then(users => users.filter(user => !user.admin_only)),
     get: (id: number) => fetchPublic<User>(`/users/${id}`),
     create: (data: Partial<User>) => fetchWithAuth<User>('/users', {
       method: 'POST',

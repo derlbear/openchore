@@ -47,7 +47,7 @@ func (h *ChoreHandler) PossiblePoints(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	out := []model.PossiblePoints{}
 	for _, u := range users {
-		if u.Paused {
+		if u.Paused || u.AdminOnly {
 			continue
 		}
 		chores, err := h.store.GetScheduledChoresForUser(ctx, u.ID, dates, now)

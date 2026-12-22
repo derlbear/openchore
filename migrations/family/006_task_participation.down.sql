@@ -1,0 +1,10 @@
+DROP TRIGGER family_participation_no_redemption;
+DROP TRIGGER family_participation_no_schedule;
+DROP TRIGGER family_participation_no_completion;
+DROP TRIGGER family_participation_no_approval;
+DROP TRIGGER family_participation_no_booking;
+DROP TRIGGER family_participation_initial;
+DROP TRIGGER family_participation_end;
+DROP TRIGGER family_participation_start;
+DROP TABLE family_participation_breaks;
+ALTER TABLE users DROP COLUMN admin_only;

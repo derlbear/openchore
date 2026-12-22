@@ -26,7 +26,8 @@ Der separate [Freundeshaushalt-Hub](../cmd/hub/) wird mit dem API-Image gebaut. 
 
 - Profilwechsel über **Fertig**, konfigurierbare Kinder-Abmeldung, globaler Farbmodus, Android-Web-App und eine kompakte Elternübersicht.
 - Nachträge zu vergangenen Aufgabendaten, konfigurierbares Nachtragsfenster für Kinder und Korrekturen durch Administratoren.
-- Haushaltsweiter Ferienplan mit Datumsbereichen und Aufgabenregeln als Ergänzung zur vollständigen Profilpause.
+- Haushaltsweiter Ferienplan mit Datumsbereichen und Aufgabenregeln als Ergänzung zur vollständigen Profilpause. Die Oberfläche erfasst den letzten Schultag und speichert den Folgetag als Beginn der Ferien.
+- Administratorrechte und Aufgabenteilnahme sind unabhängig. Reine Verwaltungskonten nutzen den separaten Einstieg auf der Profilauswahl. Teilnahmeunterbrechungen werden gespeichert, historische Erledigungen und Buchungen bleiben bestehen.
 - Flexible Erledigungszeiträume, individuelle Zuteilung, First-come und Gemeinschaftsaufgaben mit Teilnahmebestätigung und Elternfreigabe.
 - Tatsächliche Auszahlung von Serienmeilensteinen, zeitliche Belohnungsgrenzen und drei Bauernhofmodi einschließlich getrenntem Tierpunktebuch.
 - YAML-Startkonfiguration sowie Import mit Vorschau und Export für bestehende Installationen. ZIP-Backups, gespeicherte Sicherungen, automatische Sicherungen und Wiederherstellung im Betrieb oder im Ersteinrichtungsassistenten.
@@ -55,7 +56,7 @@ Die Serverzeitzone bestimmt die Fachlogik für Kalendertage, Montag als Wochenbe
 
 ## 6. Datenbankmigrationen und Upgrade
 
-Der aktuelle Stand ist **Upstream 32 / Family 005**. [Upstream-SQL](../migrations/) und [Fork-SQL](../migrations/family/) haben unabhängige Versionsreihen in `schema_migrations` und `family_schema_migrations`. Der [Serverstart](../cmd/server/main.go) prüft den maximal unterstützten Stand, führt zuerst Upstream und dann [Family-Migrationen](../migrations/family.go) aus und startet danach API und Hintergrunddienste.
+Der aktuelle Stand ist **Upstream 32 / Family 006**. [Upstream-SQL](../migrations/) und [Fork-SQL](../migrations/family/) haben unabhängige Versionsreihen in `schema_migrations` und `family_schema_migrations`. Der [Serverstart](../cmd/server/main.go) prüft den maximal unterstützten Stand, führt zuerst Upstream und dann [Family-Migrationen](../migrations/family.go) aus und startet danach API und Hintergrunddienste. [Family 006](../migrations/family/006_task_participation.up.sql) ergänzt den Profilstatus und die Teilnahmeunterbrechungen. Bestehende Administratoren nehmen weiterhin standardmäßig teil.
 
 | Family-Version | Änderung |
 | --- | --- |
@@ -64,6 +65,7 @@ Der aktuelle Stand ist **Upstream 32 / Family 005**. [Upstream-SQL](../migration
 | [003](../migrations/family/003_config_identity.up.sql) | Herkunft von YAML-Exporten und Zuordnung exportierter IDs. |
 | [004](../migrations/family/004_task_periods.up.sql) | Zeitraumpläne, Teilnehmer, Erledigungsvorgänge und Entschuldigungen mit stabilen Identitäten. |
 | [005](../migrations/family/005_backdated_completions.up.sql) | Nachtragskennzeichen an Erledigungen und Zeitraumvorgängen. Bestehende Datensätze bleiben erhalten und starten ohne Kennzeichen. |
+| [006](../migrations/family/006_task_participation.up.sql) | Separater Teilnahmestatus für Administratoren und gespeicherte Teilnahmeunterbrechungen. |
 
 Für Updates nur neue, additive Fork-Migrationen ergänzen. Ein Schema-32-Bestand wird beim Start migriert. Der [Upgrade-Test](../internal/store/family_edition_test.go) prüft beispielhaft den Erhalt von Profilen, Erledigungen, Punkten und Einlösungen. Zu neue oder als unterbrochen markierte Migrationen blockieren den Start. Der [ZIP-Kompatibilitätscheck](../migrations/backup.go) rekonstruiert das zum Manifest passende Referenzschema.
 

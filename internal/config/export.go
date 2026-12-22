@@ -67,9 +67,9 @@ func (e exporter) users() error {
 	if !e.selected["users"] && !e.selected["chores"] && !e.selected["rewards"] && !e.selected["farm"] {
 		return nil
 	}
-	return e.each(`SELECT id,name,role,COALESCE(age,0),theme,color,avatar_url,paused FROM users ORDER BY id`, func(rows *sql.Rows) error {
+	return e.each(`SELECT id,name,role,COALESCE(age,0),theme,color,avatar_url,paused,admin_only FROM users ORDER BY id`, func(rows *sql.Rows) error {
 		var u UserConfig
-		if err := rows.Scan(&u.ID, &u.Name, &u.Role, &u.Age, &u.Theme, &u.Color, &u.Avatar, &u.Paused); err != nil {
+		if err := rows.Scan(&u.ID, &u.Name, &u.Role, &u.Age, &u.Theme, &u.Color, &u.Avatar, &u.Paused, &u.AdminOnly); err != nil {
 			return err
 		}
 		e.names[u.ID] = u.Name

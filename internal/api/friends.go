@@ -307,6 +307,9 @@ func (h *FriendsHandler) standings(ctx context.Context, from string, withFriends
 		return nil, err
 	}
 	for _, u := range users {
+		if u.AdminOnly {
+			continue
+		}
 		t := score.Sum(days[u.ID], from, to)
 		if t.Assigned == 0 && t.Bonus == 0 && u.Role != model.RoleChild {
 			continue // a parent with no chores isn't playing
@@ -571,6 +574,9 @@ func (h *FriendsHandler) linkView(ctx context.Context, l *model.FriendLink, user
 	}
 	outbound := []map[string]any{}
 	for _, u := range users {
+		if u.AdminOnly {
+			continue
+		}
 		outbound = append(outbound, map[string]any{
 			"id": u.ID, "name": u.Name, "color": u.Color, "role": u.Role,
 			"shared": shares[u.ID], "accepted": shares[u.ID] && theirs[fmt.Sprint(u.ID)],
@@ -740,6 +746,9 @@ func (h *FriendsHandler) UpdateLink(w http.ResponseWriter, r *http.Request) {
 		}
 		known := map[int64]bool{}
 		for _, u := range users {
+			if u.AdminOnly {
+				continue
+			}
 			known[u.ID] = true
 		}
 		for _, uid := range *req.Share {

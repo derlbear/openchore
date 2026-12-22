@@ -100,7 +100,7 @@ func TestFamilyMigrationSurvivesFutureUpstreamVersion(t *testing.T) {
 		f.max_per_day, r.upstream_test_label, (SELECT value FROM app_settings WHERE key='family_streak_activation_day')
 		FROM family_reward_limits f JOIN rewards r ON r.id=f.reward_id WHERE r.id=9`).
 		Scan(&upstreamVersion, &familyVersion, &maxPerDay, &label, &activation); err != nil ||
-		upstreamVersion != 33 || familyVersion != 5 || maxPerDay != 1 || label != "retained" || activation != "2025-01-02" {
+		upstreamVersion != 33 || familyVersion != 6 || maxPerDay != 1 || label != "retained" || activation != "2025-01-02" {
 		t.Fatalf("migration state after upstream update: upstream=%d family=%d limit=%d label=%q activation=%q (%v)",
 			upstreamVersion, familyVersion, maxPerDay, label, activation, err)
 	}

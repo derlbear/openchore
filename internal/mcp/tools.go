@@ -50,6 +50,7 @@ func allTools() []*Tool {
 			"name":       str("Display name."),
 			"role":       enum("admin for a parent, child for a kid (default child).", "admin", "child"),
 			"age":        integer("Age in years (picks a default look for kids)."),
+			"admin_only": boolean("Administrator without a personal chore profile."),
 			"pin":        str("Profile PIN, 4-8 digits. Required for parents."),
 			"avatar_url": str("Avatar image URL."),
 			"theme":      enum("App look.", "sunroom", "blocks", "tint"),

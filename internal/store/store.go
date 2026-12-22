@@ -55,8 +55,8 @@ func (s *Store) CreateUser(ctx context.Context, u *model.User) error {
 	}
 	paused := boolToInt(u.Paused)
 	res, err := s.db.ExecContext(ctx,
-		`INSERT INTO users (name, avatar_url, role, age, theme, line_color, color, paused, pin_hash, pin_length) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.PinHash, u.PinLength)
+		`INSERT INTO users (name, avatar_url, role, age, theme, line_color, color, paused, admin_only, pin_hash, pin_length) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.AdminOnly, u.PinHash, u.PinLength)
 	if err != nil {
 		return err
 	}
@@ -90,8 +90,8 @@ func (s *Store) GetUser(ctx context.Context, id int64) (*model.User, error) {
 	u := &model.User{}
 	var paused int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, pin_hash, pin_length, session_version, created_at FROM users WHERE id = ?`, id).
-		Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt)
+		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, admin_only, pin_hash, pin_length, session_version, created_at FROM users WHERE id = ?`, id).
+		Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.AdminOnly, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -118,7 +118,7 @@ func (s *Store) GetUser(ctx context.Context, id int64) (*model.User, error) {
 
 func (s *Store) ListUsers(ctx context.Context) ([]model.User, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, pin_hash, pin_length, session_version, created_at FROM users ORDER BY name`)
+		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, admin_only, pin_hash, pin_length, session_version, created_at FROM users ORDER BY name`)
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +126,7 @@ func (s *Store) ListUsers(ctx context.Context) ([]model.User, error) {
 	for rows.Next() {
 		var u model.User
 		var paused int
-		if err := rows.Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt); err != nil {
+		if err := rows.Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.AdminOnly, &u.PinHash, &u.PinLength, &u.SessionVersion, &u.CreatedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -521,6 +521,11 @@ func scheduledChoresForUser(ctx context.Context, q FamilyTaskDB, userID int64, d
 	if len(dates) == 0 {
 		return nil, nil
 	}
+	dates, err := participationDates(ctx, q, userID, dates)
+	if err != nil || len(dates) == 0 {
+		return nil, err
+	}
+
 	vacation, err := readVacation(ctx, q)
 	if err != nil {
 		return nil, err
@@ -1335,8 +1340,8 @@ func (s *Store) ListSettings(ctx context.Context) (map[string]string, error) {
 func (s *Store) UpdateUser(ctx context.Context, u *model.User) error {
 	paused := boolToInt(u.Paused)
 	_, err := s.db.ExecContext(ctx,
-		`UPDATE users SET name=?, avatar_url=?, role=?, age=?, theme=?, line_color=?, color=?, paused=? WHERE id=?`,
-		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.ID)
+		`UPDATE users SET name=?, avatar_url=?, role=?, age=?, theme=?, line_color=?, color=?, paused=?, admin_only=? WHERE id=?`,
+		u.Name, u.AvatarURL, u.Role, u.Age, u.Theme, u.LineColor, u.Color, paused, u.AdminOnly, u.ID)
 	return err
 }
 
@@ -1448,7 +1453,7 @@ func (s *Store) GetAllPointBalances(ctx context.Context) ([]PointBalanceRow, err
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT u.id, COALESCE(SUM(pt.amount), 0)
 		 FROM users u LEFT JOIN point_transactions pt ON pt.user_id = u.id
-		 GROUP BY u.id ORDER BY u.name`)
+		 WHERE u.admin_only=0 GROUP BY u.id ORDER BY u.name`)
 	if err != nil {
 		return nil, err
 	}
@@ -3767,7 +3772,7 @@ func isUniqueConstraintErr(err error) bool {
 // participantFilter selects users who take part in chores: every child, plus
 // any parent who has been assigned a chore or has point history. Parents who
 // only manage the household stay out of per-person reports.
-const participantFilter = `(u.role = 'child'
+const participantFilter = `u.admin_only=0 AND (u.role = 'child'
 			OR EXISTS (SELECT 1 FROM chore_schedules pcs WHERE pcs.assigned_to = u.id)
 			OR EXISTS (SELECT 1 FROM point_transactions ppt WHERE ppt.user_id = u.id))`
 
@@ -3818,7 +3823,8 @@ func (s *Store) FcfsGroupTakenBy(ctx context.Context, groupID, date string) (int
 // CompleteFCFSSiblings creates zero-point shadow completions for all sibling schedules in an FCFS group.
 func (s *Store) CompleteFCFSSiblings(ctx context.Context, groupID string, completedByUserID, excludeScheduleID int64, date string) error {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id FROM chore_schedules WHERE fcfs_group_id = ? AND id != ?`,
+		`SELECT cs.id FROM chore_schedules cs JOIN users u ON u.id=cs.assigned_to
+		 WHERE cs.fcfs_group_id = ? AND cs.id != ? AND u.admin_only=0`,
 		groupID, excludeScheduleID)
 	if err != nil {
 		return err
@@ -4025,8 +4031,8 @@ func (s *Store) GetUserByName(ctx context.Context, name string) (*model.User, er
 	u := &model.User{}
 	var paused int
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, pin_hash, pin_length, created_at FROM users WHERE LOWER(name) = LOWER(?)`, name).
-		Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.PinHash, &u.PinLength, &u.CreatedAt)
+		`SELECT id, name, avatar_url, role, age, theme, line_color, color, paused, admin_only, pin_hash, pin_length, created_at FROM users WHERE LOWER(name) = LOWER(?)`, name).
+		Scan(&u.ID, &u.Name, &u.AvatarURL, &u.Role, &u.Age, &u.Theme, &u.LineColor, &u.Color, &paused, &u.AdminOnly, &u.PinHash, &u.PinLength, &u.CreatedAt)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -4333,7 +4339,7 @@ func (s *Store) GetExpiredChores(ctx context.Context, date string, currentTime s
 				  AND cc3.uncompleted_at IS NULL
 				LIMIT 1
 			)
-		WHERE u.paused = 0
+		WHERE u.paused = 0 AND u.admin_only = 0
 		  AND cs.due_by IS NOT NULL
 		  AND cs.due_by != ''
 		  AND cs.due_by <= ?

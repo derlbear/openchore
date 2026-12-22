@@ -42,7 +42,7 @@ export const ChoresTab: React.FC = () => {
     // The extras load alongside the list but can fail on their own without
     // hiding it.
     const extras = Promise.allSettled([api.chores.listAllSchedules(), api.chores.possiblePoints(today)]);
-    const [c, u] = await Promise.all([api.chores.list(), api.users.list()]);
+    const [c, u] = await Promise.all([api.chores.list(), api.users.participants()]);
     if (!current()) return;
     setChores(c);
     setUsers(u);

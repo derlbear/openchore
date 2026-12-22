@@ -321,7 +321,7 @@ func (h *RewardHandler) Redeem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	user := UserFromContext(r.Context())
-	if user == nil {
+	if user == nil || user.AdminOnly {
 		writeError(w, http.StatusForbidden, "sign in to a profile first")
 		return
 	}

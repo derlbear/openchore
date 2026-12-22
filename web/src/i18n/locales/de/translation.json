@@ -66,10 +66,15 @@
     "config": "Konfiguration",
     "backup": "Datensicherung"
   },
+  "participation": {
+    "label": "Am Aufgabensystem teilnehmen",
+    "help": "Eigene Aufgaben erhalten, Punkte sammeln und Belohnungen einlösen.",
+    "manage": "Verwaltung"
+  },
   "vacation": {
     "title": "Ferienplan",
-    "description": "Lege Ferienzeiten fest und wähle, welche Aufgaben in dieser Zeit gelten. Anfangs- und Enddatum zählen mit.",
-    "start": "Erster Ferientag",
+    "description": "Der Ferienplan beginnt am Tag nach dem letzten Schultag und gilt bis einschließlich zum letzten Ferientag.",
+    "start": "Letzter Schultag",
     "end": "Letzter Ferientag",
     "add": "Ferienzeit hinzufügen",
     "remove": "Zeitraum entfernen",

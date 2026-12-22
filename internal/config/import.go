@@ -229,7 +229,7 @@ func (m *merger) token(data []byte) (string, error) {
 	for _, query := range []string{
 		"SELECT * FROM family_config_origin",
 		"SELECT * FROM family_config_bindings ORDER BY origin, kind, source_id",
-		"SELECT id,name,avatar_url,role,age,theme,color,paused FROM users ORDER BY id",
+		"SELECT id,name,avatar_url,role,age,theme,color,paused,admin_only FROM users ORDER BY id",
 		"SELECT * FROM chores ORDER BY id",
 		"SELECT * FROM chore_schedules ORDER BY id",
 		"SELECT * FROM rewards ORDER BY id",

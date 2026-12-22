@@ -111,6 +111,7 @@ export interface User {
   line_color?: string;
   color?: PersonColor;
   paused: boolean;
+  admin_only?: boolean;
   has_pin: boolean;
   // Digits in the PIN, so the PIN pad submits on the last one. Absent when
   // there's no PIN or it was set before lengths were recorded.

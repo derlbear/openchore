@@ -51,7 +51,14 @@ func (s *Store) familyMisses(ctx context.Context, start, end string) ([]familyMi
 		return nil, err
 	}
 	for _, user := range users {
-		chores, err := projectFamilyTasks(ctx, s.db, user.ID, dates, now, vacation)
+		if user.AdminOnly {
+			continue
+		}
+		active, err := participationDates(ctx, s.db, user.ID, dates)
+		if err != nil {
+			return nil, err
+		}
+		chores, err := projectFamilyTasks(ctx, s.db, user.ID, active, now, vacation)
 		if err != nil {
 			return nil, err
 		}

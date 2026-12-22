@@ -281,6 +281,15 @@ func (h *ChoreHandler) CreateSchedule(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "assigned_to is required")
 		return
 	}
+	assignee, err := h.store.GetUser(r.Context(), req.AssignedTo)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get participant")
+		return
+	}
+	if assignee != nil && assignee.AdminOnly {
+		writeError(w, http.StatusForbidden, "profile does not participate in tasks")
+		return
+	}
 	if req.RecurrenceInterval != nil {
 		if *req.RecurrenceInterval < 1 {
 			writeError(w, http.StatusBadRequest, "recurrence_interval must be >= 1")
@@ -437,6 +446,22 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actingForOther := caller.Role == model.RoleAdmin && completedBy != caller.ID
+	for _, profile := range []int64{schedule.AssignedTo, completedBy} {
+		participant, err := h.store.GetUser(r.Context(), profile)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to get participant")
+			return
+		}
+		active, err := h.store.ParticipatesOn(r.Context(), profile, req.CompletionDate)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "failed to check participation")
+			return
+		}
+		if participant != nil && (participant.AdminOnly || !active) {
+			writeError(w, http.StatusForbidden, "profile does not participate in tasks")
+			return
+		}
+	}
 
 	chore, err := h.store.GetChore(r.Context(), schedule.ChoreID)
 	if err != nil {

@@ -22,7 +22,8 @@ Die Family Edition baut auf [OpenChore von liftedkilt](https://github.com/lifted
 | --- | --- |
 | Tablet und Android | **Fertig** meldet Kinder und Eltern aus ihrer persönlichen Ansicht ab und führt zur Profilauswahl zurück. Dazu kommen ein einstellbarer Inaktivitätstimer für Kinder, ein globaler Hell-/Dunkelmodus und eine installierbare Web-App mit QR-Code und Profilauswahl beim Start. |
 | Flexible und gemeinsame Aufgaben | Aufgaben lassen sich innerhalb eines Zeitraums auch mehrmals erledigen. Bei Gemeinschaftsaufgaben bestätigen Beteiligte ihre Mitarbeit und erhalten ihre eigenen Punkte. |
-| Ferienplan | Für festgelegte Ferienzeiten lässt sich pro Aufgabe wählen, ob sie immer, nur außerhalb oder nur während der Ferien gilt. Ausgeblendete Aufgaben verursachen keine Abzüge und blockieren keine Punktefreigaben oder Serien. |
+| Ferienplan | Ferien beginnen am Tag nach dem letzten Schultag. Pro Aufgabe lässt sich wählen, ob sie immer, nur außerhalb oder nur während der Ferien gilt. Ausgeblendete Aufgaben verursachen keine Abzüge und blockieren keine Punktefreigaben oder Serien. |
+| Elternprofile | Administratoren entscheiden pro Profil, ob sie Aufgaben erledigen, Punkte sammeln und Belohnungen einlösen. Über „Verwaltung“ gibt es einen separaten Einstieg auf der Profilauswahl. |
 | Nachträge und Serien | Kinder können standardmäßig Aufgaben vom Vortag nachtragen. Eltern können ältere Erledigungen korrigieren. Erreichte Serienmeilensteine werden automatisch gutgeschrieben. |
 | Bauernhof und Belohnungen | Der Bauernhof unterstützt klassische Punkte, getrennte Tierpunkte oder einen Fortschrittsmodus. Belohnungen lassen sich auf Wochentage sowie Tages- und Wochenlimits begrenzen. |
 | Konfiguration und Sicherung | YAML-Import mit Vorschau und Export. Manuelle und automatische ZIP-Sicherungen mit Datenbank und lokalen Medien. Auf einer leeren Installation lässt sich ein Backup direkt im Einrichtungsassistenten wiederherstellen. |

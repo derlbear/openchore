@@ -10,6 +10,13 @@ type Plan = { periods: Period[]; rules: Record<number, Rule> };
 const setting = 'family_vacation';
 const modes: Rule[] = ['always', 'regular', 'vacation'];
 
+function shiftDate(date: string, days: number) {
+  if (!date) return '';
+  const parsed = new Date(`${date}T00:00:00Z`);
+  parsed.setUTCDate(parsed.getUTCDate() + days);
+  return parsed.toISOString().slice(0, 10);
+}
+
 export function VacationSection() {
   const { t } = useTranslation();
   const [chores, setChores] = useState<Chore[]>([]);
@@ -61,8 +68,8 @@ export function VacationSection() {
           <div className={ui.formRow} key={index}>
             <label className={ui.field}>
               <span className={ui.label}>{t('vacation.start')}</span>
-              <input className={ui.input} type="date" required value={period.start} max={period.end || undefined}
-                onChange={event => updatePeriod(index, { start: event.target.value })} />
+              <input className={ui.input} type="date" required value={shiftDate(period.start, -1)} max={shiftDate(period.end, -1) || undefined}
+                onChange={event => updatePeriod(index, { start: shiftDate(event.target.value, 1) })} />
             </label>
             <label className={ui.field}>
               <span className={ui.label}>{t('vacation.end')}</span>

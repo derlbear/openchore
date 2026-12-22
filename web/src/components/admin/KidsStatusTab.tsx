@@ -99,7 +99,7 @@ export const KidsStatusTab: React.FC<{ onPendingChange?: (count: number) => void
     setError(null);
     try {
       const [users, balances, pendingResult, jointReviews] = await Promise.all([
-        api.users.list(),
+        api.users.participants(),
         api.points.getAllBalances().catch(() => [] as PointBalance[]),
         api.chores.listPending().catch(() => null),
         api.chores.familyReviews().catch(() => null),

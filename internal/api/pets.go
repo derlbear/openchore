@@ -124,6 +124,8 @@ func (h *PetHandler) Farm(w http.ResponseWriter, r *http.Request) {
 	if h.Ribbons != nil {
 		ribbons = h.Ribbons(ctx)
 	}
+	pets = slices.DeleteFunc(pets, func(p model.Pet) bool { return byID[p.UserID] != nil && byID[p.UserID].AdminOnly })
+	gravesFilter := func(g model.PetGrave) bool { return byID[g.UserID] != nil && byID[g.UserID].AdminOnly }
 	for i := range pets {
 		if err := h.describe(ctx, &pets[i], byID[pets[i].UserID], deathDays); err != nil {
 			writeError(w, http.StatusInternalServerError, "failed to describe pet")
@@ -137,6 +139,7 @@ func (h *PetHandler) Farm(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "failed to list graves")
 		return
 	}
+	graves = slices.DeleteFunc(graves, gravesFilter)
 	for i := range graves {
 		if o := byID[graves[i].UserID]; o != nil {
 			graves[i].OwnerName, graves[i].OwnerColor = o.Name, o.Color
@@ -166,6 +169,9 @@ func requirePerson(w http.ResponseWriter, r *http.Request) *model.User {
 	u := UserFromContext(r.Context())
 	if u == nil {
 		writeError(w, http.StatusForbidden, "sign in to a profile first")
+	} else if u.AdminOnly {
+		writeError(w, http.StatusForbidden, "profile does not participate in tasks")
+		return nil
 	}
 	return u
 }

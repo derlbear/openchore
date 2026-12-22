@@ -30,6 +30,15 @@ func (h *StreakHandler) GetUserStreak(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid user id")
 		return
 	}
+	user, err := h.store.GetUser(r.Context(), userID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get user")
+		return
+	}
+	if user != nil && user.AdminOnly {
+		writeError(w, http.StatusNotFound, "profile does not participate in tasks")
+		return
+	}
 	streak, err := h.store.GetUserStreak(r.Context(), userID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to get streak")

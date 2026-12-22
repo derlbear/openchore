@@ -29,7 +29,7 @@ const QuickAssign: React.FC<Props> = ({ isOpen, onClose }) => {
 
   useEffect(() => {
     if (!isOpen) return;
-    Promise.all([api.chores.list(), api.users.list()]).then(([c, u]) => {
+    Promise.all([api.chores.list(), api.users.participants()]).then(([c, u]) => {
       setChores(c);
       setUsers(u);
     });

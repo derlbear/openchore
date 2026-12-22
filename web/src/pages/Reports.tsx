@@ -147,7 +147,7 @@ export const Reports: React.FC = () => {
 
   // People's colours: every per-person series is drawn in its person's colour.
   useEffect(() => {
-    api.users.list()
+    api.users.participants()
       .then((users: User[]) => setColors(Object.fromEntries(users.map((u) => [u.id, u.color]))))
       .catch(() => setColors({}));
   }, []);

@@ -52,6 +52,7 @@ func (h *UserHandler) Get(w http.ResponseWriter, r *http.Request) {
 }
 
 type createUserRequest struct {
+	AdminOnly *bool  `json:"admin_only"`
 	Name      string `json:"name"`
 	AvatarURL string `json:"avatar_url"`
 	Role      string `json:"role"`
@@ -94,6 +95,7 @@ func (h *UserHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	user := &model.User{
+		AdminOnly: req.Role == model.RoleAdmin && req.AdminOnly != nil && *req.AdminOnly,
 		Name:      req.Name,
 		AvatarURL: req.AvatarURL,
 		Role:      req.Role,
@@ -174,6 +176,12 @@ func (h *UserHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.Age != nil {
 		existing.Age = req.Age
+	}
+	if req.AdminOnly != nil {
+		existing.AdminOnly = *req.AdminOnly
+	}
+	if existing.Role != model.RoleAdmin {
+		existing.AdminOnly = false
 	}
 	if req.Theme != "" {
 		existing.Theme = req.Theme
@@ -671,6 +679,16 @@ func (h *UserHandler) GetChores(w http.ResponseWriter, r *http.Request) {
 	id, err := urlParamInt64(r, "id")
 	if err != nil {
 		writeError(w, http.StatusBadRequest, "invalid user id")
+		return
+	}
+
+	user, err := h.store.GetUser(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get user")
+		return
+	}
+	if user != nil && user.AdminOnly {
+		writeJSON(w, http.StatusOK, []model.ScheduledChore{})
 		return
 	}
 

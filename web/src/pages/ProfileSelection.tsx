@@ -134,12 +134,13 @@ function Door({ user, today, now, disabled, onSelect }: DoorProps) {
 
 interface GrownUpsDoorProps {
   parents: User[];
+  management?: boolean;
   disabled: boolean;
   onSelect: (u: User) => void;
 }
 
 /** The grown-ups share one House-styled door; each parent signs in from it. */
-function GrownUpsDoor({ parents, disabled, onSelect }: GrownUpsDoorProps) {
+function GrownUpsDoor({ parents, disabled, onSelect, management }: GrownUpsDoorProps) {
   const { t } = useTranslation();
   return (
     <li className={clsx(styles.doorSlot, styles.grown)}>
@@ -148,9 +149,9 @@ function GrownUpsDoor({ parents, disabled, onSelect }: GrownUpsDoorProps) {
       </span>
       <h2 className={clsx(styles.doorName, styles.grownName)}>
         <Icon name="lock" />
-        {t('entry.picker.grownUps')}
+        {t(management ? 'participation.manage' : 'entry.picker.grownUps')}
       </h2>
-      <p className={styles.doorMeta}>{t('entry.picker.grownUpsHint')}</p>
+      {!management && <p className={styles.doorMeta}>{t('entry.picker.grownUpsHint')}</p>}
       <div className={styles.parents}>
         {parents.map((p) => (
           <button
@@ -178,6 +179,7 @@ export const ProfileSelection: React.FC = () => {
   const canInstall = useMobileInstall();
   const [users, setUsers] = useState<User[]>([]);
   const [providers, setProviders] = useState<AuthProvider[]>([]);
+  const manageLogin = useRef(false);
   const [pendingUser, setPendingUser] = useState<User | null>(null);
   const [step, setStep] = useState<Step | null>(null);
   const [error, setError] = useState('');
@@ -260,7 +262,7 @@ export const ProfileSelection: React.FC = () => {
     try {
       const auth = await api.auth.login({ user_id: user.id, ...extra });
       signIn(auth);
-      navigate('/');
+      navigate(auth.user.admin_only || manageLogin.current ? '/admin/dashboard' : '/');
     } catch (e) {
       if (e instanceof APIError && e.status === 403 && e.data?.code === 'admin_setup_required') {
         setError('');
@@ -276,7 +278,8 @@ export const ProfileSelection: React.FC = () => {
     }
   };
 
-  const handleSelect = (user: User) => {
+  const handleSelect = (user: User, manage = false) => {
+    manageLogin.current = manage;
     setError('');
     if (authError) setSearchParams({}, { replace: true });
     setPendingUser(user);
@@ -322,7 +325,7 @@ export const ProfileSelection: React.FC = () => {
     else if (!me || !persistent) handleSelect(target);
   }, [slug, users, me, persistent, navigate]);
 
-  const { kids, parents } = useMemo(() => orderFamily(users), [users]);
+  const { kids, parents } = useMemo(() => orderFamily(users.filter(user => !user.admin_only)), [users]);
 
   if (users.length === 0) return null; // Let the redirect handle it
 
@@ -355,7 +358,7 @@ export const ProfileSelection: React.FC = () => {
             <div className={styles.oidc}>
               {step.kind === 'pin' && <div className={styles.divider}><span>{t('profile.or')}</span></div>}
               {linkedProviders.map(id => (
-                <a key={id} className={styles.oidcBtn} href={api.auth.oidcLoginURL(id, pendingUser.id)}>
+                <a key={id} className={styles.oidcBtn} href={api.auth.oidcLoginURL(id, pendingUser.id, manageLogin.current || pendingUser.admin_only ? '/admin/dashboard' : undefined)}>
                   {t('profile.continueWith', { provider: providerName(id) })}
                   <Icon name="chev" />
                 </a>
@@ -496,6 +499,15 @@ export const ProfileSelection: React.FC = () => {
         )}
 
         <footer className={styles.foot}>
+          {users.some(u => u.role === 'admin') && (
+            <details>
+              <summary className={styles.wall}><Icon name="lock" />{t('participation.manage')}</summary>
+              <ul className={styles.doors}>
+                <GrownUpsDoor management parents={users.filter(u => u.role === 'admin')}
+                  disabled={busy} onSelect={u => handleSelect(u, true)} />
+              </ul>
+            </details>
+          )}
           {canInstall && <button type="button" className={styles.wall} onClick={() => installMobileApp().catch(() => {})}>
             {t('mobileApp.install')}
           </button>}

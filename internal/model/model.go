@@ -96,6 +96,7 @@ const (
 // with ..." after the profile is tapped; subjects and emails are never
 // exposed on the public listing.
 type User struct {
+	AdminOnly      bool      `json:"admin_only,omitempty"`
 	ID             int64     `json:"id"`
 	Name           string    `json:"name"`
 	AvatarURL      string    `json:"avatar_url"`

@@ -42,7 +42,7 @@ const LogoMark: React.FC = () => (
 export const AdminDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
-  const { user, session } = useAuth();
+  const { user, session, signOut } = useAuth();
   const [tab, setTab] = useState<Tab>('kids-status');
   const [pendingCount, setPendingCount] = useState(0);
   const [quickAssignOpen, setQuickAssignOpen] = useState(false);
@@ -60,7 +60,7 @@ export const AdminDashboard: React.FC = () => {
     return () => clearInterval(interval);
   }, [refreshCount]);
 
-  const backLabel = t('admin.dashboard.backToMyChores', { name: user?.name ?? '' });
+  const backLabel = user?.admin_only ? t('kid.finish') : t('admin.dashboard.backToMyChores', { name: user?.name ?? '' });
 
   return (
     // Personal (OIDC) sessions follow the system setting; the shared tablet
@@ -68,8 +68,8 @@ export const AdminDashboard: React.FC = () => {
     <HouseScope mode="auto" persistent={!!session?.persistent} className={styles.shell}>
       <header className={styles.header}>
         <div className={styles.headerInner}>
-          <button type="button" className={styles.back} onClick={() => navigate('/')} aria-label={backLabel} title={backLabel}>
-            <Icon name="back" />
+          <button type="button" className={user?.admin_only ? styles.reports : styles.back} onClick={async () => { if (user?.admin_only) { await signOut(); navigate('/login'); } else navigate('/'); }} aria-label={backLabel} title={backLabel}>
+            {user?.admin_only ? backLabel : <Icon name="back" />}
           </button>
           <div className={styles.brand}>
             <LogoMark />

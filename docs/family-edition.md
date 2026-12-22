@@ -68,9 +68,13 @@ In der **Wochenansicht** einen vergangenen Tag wählen. Über **Vorherige Woche*
 
 Nachträge sind beim ursprünglichen Aufgabendatum als **Nachgetragen** gekennzeichnet. Bei gemeinsamen Aufgaben bestätigen die Beteiligten ihre Mitarbeit. Foto- und Elternfreigaben gelten weiter. Punkte und Tierpunkte folgen den Regeln für den gewählten Tag. Versäumnisabzüge werden ausgeglichen, sobald die Aufgabe genehmigt ist. Ein tagesweiter Punktabzug wird ausgeglichen, wenn alle Pflicht- und Routineaufgaben des Tages erledigt oder entschuldigt sind. Ein geschlossener Serientag kann einen Meilenstein auslösen, auch wenn dieser erst an einem späteren Tag der wieder verbundenen Serie erreicht wird.
 
+## Elternprofile und Aufgabenteilnahme
+
+Unter **Verwaltung → Personen** steuert **Am Aufgabensystem teilnehmen** die Teilnahme eines Administrators. Standardmäßig bleibt sie aktiv. Reine Verwaltungskonten melden sich in der Profilauswahl über **Verwaltung** mit der bestehenden Authentifizierung an. Bestehende Buchungen, Aufgaben und Erledigungen bleiben erhalten. Im YAML kennzeichnet `users[].admin_only: true` ein reines Verwaltungskonto. ZIP-Backups übernehmen auch die gespeicherten Teilnahmeunterbrechungen.
+
 ## Ferienplan
 
-Unter **Verwaltung → Einstellungen → Aufgaben → Ferienplan** kannst du Ferienzeiten mit erstem und letztem Ferientag hinterlegen. Beide Tage zählen mit. Unter **Aufgaben zuordnen** legst du fest, welche Aufgaben **immer**, **nur außerhalb der Ferien** oder **nur in den Ferien** gelten. Bestehende und neue Aufgaben gelten standardmäßig immer. Die vollständige Pause eines Profils bleibt für Krankheit oder Abwesenheit verfügbar.
+Unter **Verwaltung → Einstellungen → Aufgaben → Ferienplan** gibst du den letzten Schultag und den letzten Ferientag an. Am letzten Schultag gilt der reguläre Plan. Der Ferienplan beginnt am folgenden Kalendertag und gilt bis einschließlich zum letzten Ferientag. Unter **Aufgaben zuordnen** legst du fest, welche Aufgaben **immer**, **nur außerhalb der Ferien** oder **nur in den Ferien** gelten. Bestehende und neue Aufgaben gelten standardmäßig immer. Die vollständige Pause eines Profils bleibt für Krankheit oder Abwesenheit verfügbar.
 
 Ein Ferienplan wählt aus den bestehenden Zeitplänen aus. Am ersten Tag nach den Ferien gilt automatisch wieder der reguläre Plan. Ausgeblendete Aufgaben zählen weder für Punktefreigaben und Serien noch als Versäumnis. Aktive Aufgaben bringen weiterhin die vorgesehenen Punkte und Tierpunkte.
 

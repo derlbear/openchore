@@ -16,7 +16,7 @@ export const PointsTab: React.FC = () => {
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
-    const [bals, usrs] = await Promise.all([api.points.getAllBalances(), api.users.list()]);
+    const [bals, usrs] = await Promise.all([api.points.getAllBalances(), api.users.participants()]);
     // Parents take part too, so everyone has a balance.
     setBalances(usrs.map(u => ({
       user: u,

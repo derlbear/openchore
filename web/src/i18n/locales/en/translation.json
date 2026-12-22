@@ -66,10 +66,15 @@
     "config": "Configuration",
     "backup": "Backups"
   },
+  "participation": {
+    "label": "Participate in chores",
+    "help": "Get personal chores, earn points and redeem rewards.",
+    "manage": "Administration"
+  },
   "vacation": {
     "title": "Vacation schedule",
-    "description": "Set vacation periods and choose which chores apply. Both the start and end dates are included.",
-    "start": "First day of vacation",
+    "description": "The vacation schedule begins after the last school day and includes the last vacation day.",
+    "start": "Last school day",
     "end": "Last day of vacation",
     "add": "Add vacation period",
     "remove": "Remove period",
