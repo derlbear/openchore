@@ -15,6 +15,7 @@ import { PhotoReviewTester } from './PhotoReviewTester';
 import { AIConnectionSection } from './AIConnectionSection';
 import { SignInSection } from './SignInSection';
 import { FamilyPreferencesSection } from './FamilyPreferencesSection';
+import { VacationSection } from './VacationSection';
 import { FormMessage, type Msg } from './FormMessage';
 import { useAIStatus } from '../../hooks/useAIStatus';
 import ui from './ui.module.css';
@@ -372,6 +373,7 @@ export const SettingsTab: React.FC = () => {
         <div className={ui.cardStack}>
           <SignInSection />
           <FamilyPreferencesSection />
+          <VacationSection />
 
           <section className={clsx(ui.card, ui.section)}>
             <div className={ui.sectionHead}>

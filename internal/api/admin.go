@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -24,6 +25,7 @@ var writableSettings = map[string]bool{
 	"discord_webhook_url":        true,
 	model.SettingPetAchievements: true,
 	model.SettingPetMode:         true,
+	store.VacationSetting:        true,
 }
 
 type AdminHandler struct {
@@ -75,9 +77,19 @@ func (h *AdminHandler) SetSetting(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Value string `json:"value"`
 	}
+	if key == store.VacationSetting {
+		r.Body = http.MaxBytesReader(w, r.Body, 256<<10)
+	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
+	}
+	if key == store.VacationSetting {
+		var plan *store.VacationPlan
+		if json.Unmarshal([]byte(req.Value), &plan) != nil || plan == nil || !plan.Valid() {
+			writeError(w, http.StatusBadRequest, "invalid vacation plan")
+			return
+		}
 	}
 	if key == model.SettingPetAchievements && req.Value != "true" && req.Value != "false" {
 		writeError(w, http.StatusBadRequest, "invalid pet achievements setting")

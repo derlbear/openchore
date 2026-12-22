@@ -26,6 +26,7 @@ Der separate [Freundeshaushalt-Hub](../cmd/hub/) wird mit dem API-Image gebaut. 
 
 - Profilwechsel über **Fertig**, konfigurierbare Kinder-Abmeldung, globaler Farbmodus, Android-Web-App und eine kompakte Elternübersicht.
 - Nachträge zu vergangenen Aufgabendaten, konfigurierbares Nachtragsfenster für Kinder und Korrekturen durch Administratoren.
+- Haushaltsweiter Ferienplan mit Datumsbereichen und Aufgabenregeln als Ergänzung zur vollständigen Profilpause.
 - Flexible Erledigungszeiträume, individuelle Zuteilung, First-come und Gemeinschaftsaufgaben mit Teilnahmebestätigung und Elternfreigabe.
 - Tatsächliche Auszahlung von Serienmeilensteinen, zeitliche Belohnungsgrenzen und drei Bauernhofmodi einschließlich getrenntem Tierpunktebuch.
 - YAML-Startkonfiguration sowie Import mit Vorschau und Export für bestehende Installationen. ZIP-Backups, gespeicherte Sicherungen, automatische Sicherungen und Wiederherstellung im Betrieb oder im Ersteinrichtungsassistenten.
@@ -42,6 +43,7 @@ Vollständige Feldreferenz und Bedienung stehen in [Family Edition](family-editi
 | `family_tablet.idle_seconds` | Standard `300`. Weitere Optionen sind `0` für deaktiviert sowie `15`, `20`, `30`, `60` und `120`. |
 | `family_tablet.color_mode` | `auto` erhält die bisherige Darstellung. Alternativen sind `light`, `dark`, `system` und `time`. Der Zeitmodus ist von 19:30 bis 07:00 Uhr nach Gerätezeit dunkel. |
 | `family_tablet.backdate_days` | Standard `1` Kalendertag für Kinder. Weitere Optionen sind `0`, `2`, `3` und `7`. Administratoren können ältere Termine korrigieren. |
+| Ferienplan | Ohne eingetragene Zeiträume gilt der reguläre Plan. Aufgaben gelten standardmäßig immer. Weitere Regeln sind ausschließlich während oder außerhalb der Ferien. |
 | Bauernhof | Ohne Aktivierung ausgeschaltet. Modus `classic` ohne abweichende Einstellung. Weitere Modi sind `separate` und `progress`. Eine ältere aktivierte Fortschrittseinstellung greift als Rückfallwert. Tiersterblichkeit ist standardmäßig aus. Tieraktionen und Preise werden als Belohnungen verwaltet. |
 | Belohnungslimits | Alle Wochentage erlaubt und keine Mengenbegrenzung. Tages- und Wochenlimit `0` bedeutet unbegrenzt. Limits gelten pro einlösender Person, bei Familientöpfen für die zahlenden Beteiligten. |
 | Automatische ZIP-Backups | Aus. Vorauswahl `03:00` und 30 Tage Aufbewahrung. Täglich oder wöchentlich aktivierbar, 1 bis 365 Tage Aufbewahrung automatischer Archive. |
@@ -83,6 +85,8 @@ Ein [Family-Plan](../internal/model/family_tasks.go) wiederholt sich täglich od
 | `joint` | Gemeinsamer Vorgang. Ein Profil startet die Erledigung, die übrigen bestätigen ihre Teilnahme oder ein Elternteil übernimmt die Bestätigung. Jedes beteiligte Profil hat seinen eigenen Punktewert und eigene Voraussetzungen für die Freigabe. |
 
 [Aktionen](../internal/store/family_task_actions.go) sichern Slots, Teilnahme, Freigabe, Rücknahme und Buchungen in SQLite-Transaktionen. Eltern können Teilnehmer bestätigen oder ausnehmen sowie einzelne Profile entschuldigen. Flexible Mehrtagesaufgaben blockieren die täglichen Punktefreigaben anderer Aufgaben nicht. Für Serien und mögliche Versäumnisse zählt der letzte erlaubte Tag. Eine offene Teilnahmebestätigung oder Freigabe wird gesondert behandelt. [Berichte](../internal/store/family_task_reports.go) und [YAML-Zuordnung](../internal/config/family_tasks.go) verwenden dieselben Plan- und Zeitraumidentitäten.
+
+Der [Ferienplan](../internal/store/vacation.go) filtert die Terminprojektion, die auch Punktefreigaben, Serien und Versäumnisse nutzen. Ein teilweise aktives Fenster behält Identität und Ziel. Als Frist gilt sein letzter aktiver Tag. Die Konfiguration liegt in `app_settings` unter `family_vacation` und nutzt den bestehenden Admin- und MCP-Einstellungszugriff. ZIP-Sicherungen enthalten das Setting, YAML nicht. [Bedienung](family-edition.md#ferienplan).
 
 ## 9. Backup, Wiederherstellung und YAML
 

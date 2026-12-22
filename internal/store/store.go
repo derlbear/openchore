@@ -521,6 +521,10 @@ func scheduledChoresForUser(ctx context.Context, q FamilyTaskDB, userID int64, d
 	if len(dates) == 0 {
 		return nil, nil
 	}
+	vacation, err := readVacation(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 
 	query := `
 		SELECT
@@ -641,7 +645,9 @@ func scheduledChoresForUser(ctx context.Context, q FamilyTaskDB, userID int64, d
 					sc.Expired = true
 				}
 			}
-			results = append(results, sc)
+			if vacation.Active(sc.ChoreID, dateStr) {
+				results = append(results, sc)
+			}
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
@@ -649,7 +655,7 @@ func scheduledChoresForUser(ctx context.Context, q FamilyTaskDB, userID int64, d
 		}
 	}
 
-	projected, err := projectFamilyTasks(ctx, q, userID, dates, now)
+	projected, err := projectFamilyTasks(ctx, q, userID, dates, now, vacation)
 	if err != nil {
 		return nil, err
 	}
@@ -679,6 +685,9 @@ func (s *Store) CompleteChoreAndCreditPoints(ctx context.Context, cc *model.Chor
 		return err
 	}
 	defer tx.Rollback()
+	if err := checkVacationCompletion(ctx, tx, cc.ChoreScheduleID, cc.CompletionDate); err != nil {
+		return err
+	}
 	var taken bool
 	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (
 		SELECT 1 FROM chore_completions cc JOIN chore_schedules cs ON cs.id = cc.chore_schedule_id
@@ -3695,12 +3704,20 @@ func missedChorePenaltyKey(userID, scheduleID int64, date string) string {
 }
 
 func (s *Store) DebitMissedChore(ctx context.Context, userID int64, scheduleID int64, amount int, date string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := checkVacationCompletion(ctx, tx, scheduleID, date); err != nil {
+		return err
+	}
 	key := missedChorePenaltyKey(userID, scheduleID, date)
 	// The partial UNIQUE index on idempotency_key ensures that concurrent
 	// or retried invocations for the same (user, schedule, date) cannot
 	// insert duplicate penalty rows. Treat a UNIQUE violation as a
 	// successful no-op so callers don't have to distinguish the race.
-	_, err := s.db.ExecContext(ctx,
+	_, err = tx.ExecContext(ctx,
 		`INSERT INTO point_transactions (user_id, amount, reason, reference_id, note, idempotency_key)
 		 SELECT ?, ?, 'missed_chore', ?, ?, ?
 		 WHERE NOT EXISTS (SELECT 1 FROM chore_completions
@@ -3712,7 +3729,7 @@ func (s *Store) DebitMissedChore(ctx context.Context, userID int64, scheduleID i
 		}
 		return err
 	}
-	return nil
+	return tx.Commit()
 }
 
 func (s *Store) HasMissedChorePenalty(ctx context.Context, scheduleID int64, date string) (bool, error) {
@@ -4301,8 +4318,12 @@ func (s *Store) GetExpiredChores(ctx context.Context, date string, currentTime s
 	UserName   string
 	DueBy      string
 }, error) {
+	vacation, err := s.Vacation(ctx)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT cs.id, c.title, cs.assigned_to, u.name, cs.due_by
+		SELECT cs.id, c.title, cs.assigned_to, u.name, cs.due_by, c.id
 		FROM chore_schedules cs
 		JOIN chores c ON c.id = cs.chore_id
 		JOIN users u ON u.id = cs.assigned_to
@@ -4341,6 +4362,7 @@ func (s *Store) GetExpiredChores(ctx context.Context, date string, currentTime s
 		DueBy      string
 	}
 	for rows.Next() {
+		var choreID int64
 		var r struct {
 			ScheduleID int64
 			ChoreTitle string
@@ -4348,10 +4370,12 @@ func (s *Store) GetExpiredChores(ctx context.Context, date string, currentTime s
 			UserName   string
 			DueBy      string
 		}
-		if err := rows.Scan(&r.ScheduleID, &r.ChoreTitle, &r.UserID, &r.UserName, &r.DueBy); err != nil {
+		if err := rows.Scan(&r.ScheduleID, &r.ChoreTitle, &r.UserID, &r.UserName, &r.DueBy, &choreID); err != nil {
 			return nil, err
 		}
-		result = append(result, r)
+		if vacation.Active(choreID, date) {
+			result = append(result, r)
+		}
 	}
 	return result, rows.Err()
 }

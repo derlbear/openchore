@@ -86,6 +86,15 @@ func (h *TriggerHandler) FireTrigger(w http.ResponseWriter, r *http.Request) {
 	}
 
 	today := time.Now().Format(model.DateFormat)
+	vacation, err := h.store.Vacation(ctx)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get vacation plan")
+		return
+	}
+	if !vacation.Active(chore.ID, today) {
+		writeError(w, http.StatusConflict, store.ErrVacationInactive.Error())
+		return
+	}
 
 	// FCFS mode: assign to ALL non-paused children with a shared group ID
 	if trigger.AssignmentType == model.AssignmentFCFS {

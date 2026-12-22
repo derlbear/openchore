@@ -56,6 +56,23 @@
     "undo": "Undo completion",
     "undoConfirm": "Undo this completion and reverse all its points?"
   },
+  "vacation": {
+    "title": "Vacation schedule",
+    "description": "Set vacation periods and choose which chores apply. Both the start and end dates are included.",
+    "start": "First day of vacation",
+    "end": "Last day of vacation",
+    "add": "Add vacation period",
+    "remove": "Remove period",
+    "tasks": "Choose when chores apply",
+    "mode": {
+      "always": "Always",
+      "regular": "Outside vacation only",
+      "vacation": "During vacation only"
+    },
+    "saved": "Vacation schedule saved.",
+    "loadFailed": "The vacation schedule could not be loaded.",
+    "saveFailed": "The vacation schedule could not be saved."
+  },
   "mobileApp": {
     "title": "OpenChore on your phone",
     "install": "Install as an app",

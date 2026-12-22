@@ -457,6 +457,15 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "completion date is outside the allowed period")
 		return
 	}
+	vacation, err := h.store.Vacation(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to get vacation plan")
+		return
+	}
+	if !vacation.Active(schedule.ChoreID, req.CompletionDate) {
+		writeError(w, http.StatusConflict, store.ErrVacationInactive.Error())
+		return
+	}
 	backdated := req.CompletionDate < today
 	if backdated || caller.Role != model.RoleAdmin || schedule.SpecificDate != nil || schedule.RecurrenceInterval != nil || schedule.StartDate != nil || schedule.EndDate != nil {
 		chores, err := h.store.GetScheduledChoresForUser(r.Context(), schedule.AssignedTo, []string{req.CompletionDate}, now)
@@ -694,7 +703,7 @@ func (h *ChoreHandler) Complete(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.store.CompleteChoreAndCreditPoints(r.Context(), completion, pts, expiryPenalty); err != nil {
-		if errors.Is(err, store.ErrChoreAlreadyCompleted) {
+		if errors.Is(err, store.ErrChoreAlreadyCompleted) || errors.Is(err, store.ErrVacationInactive) {
 			writeError(w, http.StatusConflict, err.Error())
 			return
 		}

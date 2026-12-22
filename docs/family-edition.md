@@ -56,6 +56,16 @@ In der **Wochenansicht** einen vergangenen Tag wählen. Über **Vorherige Woche*
 
 Nachträge sind beim ursprünglichen Aufgabendatum als **Nachgetragen** gekennzeichnet. Bei gemeinsamen Aufgaben bestätigen die Beteiligten ihre Mitarbeit. Foto- und Elternfreigaben gelten weiter. Punkte und Tierpunkte folgen den Regeln für den gewählten Tag. Versäumnisabzüge werden ausgeglichen, sobald die Aufgabe genehmigt ist. Ein tagesweiter Punktabzug wird ausgeglichen, wenn alle Pflicht- und Routineaufgaben des Tages erledigt oder entschuldigt sind. Ein geschlossener Serientag kann einen Meilenstein auslösen, auch wenn dieser erst an einem späteren Tag der wieder verbundenen Serie erreicht wird.
 
+## Ferienplan
+
+Unter **Verwaltung → Einstellungen → Ferienplan** kannst du Ferienzeiten mit erstem und letztem Ferientag hinterlegen. Beide Tage zählen mit. Unter **Aufgaben zuordnen** legst du fest, welche Aufgaben **immer**, **nur außerhalb der Ferien** oder **nur in den Ferien** gelten. Bestehende und neue Aufgaben gelten standardmäßig immer. Die vollständige Pause eines Profils bleibt für Krankheit oder Abwesenheit verfügbar.
+
+Ein Ferienplan wählt aus den bestehenden Zeitplänen aus. Am ersten Tag nach den Ferien gilt automatisch wieder der reguläre Plan. Ausgeblendete Aufgaben zählen weder für Punktefreigaben und Serien noch als Versäumnis. Aktive Aufgaben bringen weiterhin die vorgesehenen Punkte und Tierpunkte.
+
+Bei flexiblen Aufgaben läuft das gleiche Zeitfenster mit dem gleichen Erledigungsziel weiter. Nur aktive Tage sind verfügbar. Falls ein Teil des Fensters ausfällt, gilt sein letzter aktiver Tag als Frist. Ein vollständig inaktives Fenster zählt nicht. Offene Freigaben bleiben bearbeitbar.
+
+Ein ZIP-Backup übernimmt den Ferienplan samt Zuordnungen. Der YAML-Export überträgt ihn derzeit nicht. Änderungen am Ferienplan löschen keine Erledigungen oder Buchungen. Wenn du bereits vergangene Ferienzeiten änderst, kann sich die Aufgabenansicht für diese Tage ändern.
+
 ## Vollständige Datensicherung und Serverumzug
 
 Unter **Verwaltung → Einstellungen → Datensicherung & Wiederherstellung** erstellt **Jetzt sichern** eine vollständige ZIP-Sicherung im persistenten Sicherungsverzeichnis. OpenChore erstellt die SQLite-Kopie über die SQLite-Backup-API. Das ZIP enthält Profile mit PIN-Hashes, Erledigungen, beide Punktebücher, Einlösungen, Serien und Bauernhofdaten samt Bildern und lokalem TTS-Audio. Das Manifest enthält Anwendungsstand, Erstellungsdatum, beide Migrationsstände sowie SHA-256-Prüfsummen für die enthaltenen Dateien. Alte Sicherungen, temporäre Dateien und Webhook-Zustellprotokolle werden ausgelassen. Das ZIP ist unverschlüsselt und enthält vertrauliche Familiendaten.

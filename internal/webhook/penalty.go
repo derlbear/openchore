@@ -2,6 +2,7 @@ package webhook
 
 import (
 	"context"
+	"errors"
 	"log"
 	"time"
 
@@ -86,7 +87,11 @@ func (pc *DecayChecker) check(ctx context.Context) {
 					continue
 				}
 
-				if err := pc.store.DebitMissedChore(ctx, u.ID, c.ScheduleID, c.MissedPenaltyValue, yesterday); err != nil {
+				err = pc.store.DebitMissedChore(ctx, u.ID, c.ScheduleID, c.MissedPenaltyValue, yesterday)
+				if errors.Is(err, store.ErrVacationInactive) {
+					continue
+				}
+				if err != nil {
 					log.Printf("penalty-checker: failed to debit penalty for user %d, schedule %d: %v", u.ID, c.ScheduleID, err)
 					continue
 				}

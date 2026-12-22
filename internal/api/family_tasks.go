@@ -18,7 +18,7 @@ func familyTaskError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusForbidden, err.Error())
 	case errors.Is(err, store.ErrFamilyTaskInvalid):
 		writeError(w, http.StatusBadRequest, err.Error())
-	case errors.Is(err, store.ErrFamilyTaskConflict):
+	case errors.Is(err, store.ErrFamilyTaskConflict), errors.Is(err, store.ErrVacationInactive):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, sql.ErrNoRows):
 		writeError(w, http.StatusNotFound, "task or participant not found")

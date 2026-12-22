@@ -214,7 +214,7 @@ type projectedTask struct {
 	row  model.ScheduledChore
 }
 
-func projectFamilyTasks(ctx context.Context, db FamilyTaskDB, user int64, dates []string, now time.Time) ([]model.ScheduledChore, error) {
+func projectFamilyTasks(ctx context.Context, db FamilyTaskDB, user int64, dates []string, now time.Time, vacation VacationPlan) ([]model.ScheduledChore, error) {
 	rows, err := db.QueryContext(ctx, `SELECT `+taskPlanColumns+`,m.schedule_id,m.points,
 		c.title,c.description,c.category,c.icon,c.missed_penalty_value,c.estimated_minutes,
 		c.requires_approval,c.requires_photo,c.photo_source,c.auto_complete,c.tts_audio_url
@@ -244,9 +244,10 @@ func projectFamilyTasks(ctx context.Context, db FamilyTaskDB, user int64, dates 
 	for _, date := range dates {
 		for _, t := range tasks {
 			w, ok := t.plan.Window(date)
-			if !ok {
+			if !ok || !vacation.Active(t.plan.ChoreID, date) {
 				continue
 			}
+			w = vacation.window(t.plan.ChoreID, w)
 			r := t.row
 			r.Date = date
 			r.Available = date == now.Format(model.DateFormat)

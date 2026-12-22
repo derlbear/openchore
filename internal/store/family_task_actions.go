@@ -61,6 +61,14 @@ func (s *Store) ActOnFamilyTask(ctx context.Context, schedule, caller int64, adm
 	if !ok || a.action.WindowStart != a.window.Start {
 		return ErrFamilyTaskConflict
 	}
+	vacation, err := readVacation(ctx, tx)
+	if err != nil {
+		return err
+	}
+	if input.Action == "submit" && !vacation.Active(a.plan.ChoreID, a.action.Date) {
+		return ErrVacationInactive
+	}
+	a.window = vacation.window(a.plan.ChoreID, a.window)
 	switch input.Action {
 	case "submit":
 		err = a.submit()
@@ -378,11 +386,18 @@ func reverseFamilyCompletion(ctx context.Context, tx *sql.Tx, id int64) error {
 
 func undoFamilyAttempt(ctx context.Context, tx *sql.Tx, id int64, today string) error {
 	var backdated bool
-	var deadline string
-	if err := tx.QueryRowContext(ctx, `SELECT a.family_backdated,date(a.window_start, '+'||(p.last_day-p.first_day)||' days')
-		FROM family_task_attempts a JOIN family_task_plans p ON p.id=a.plan_id WHERE a.id=?`, id).Scan(&backdated, &deadline); err != nil {
+	var chore int64
+	var window model.TaskWindow
+	if err := tx.QueryRowContext(ctx, `SELECT a.family_backdated,p.chore_id,a.window_start,date(a.window_start, '+'||(p.last_day-p.first_day)||' days')
+		FROM family_task_attempts a JOIN family_task_plans p ON p.id=a.plan_id WHERE a.id=?`, id).
+		Scan(&backdated, &chore, &window.Start, &window.End); err != nil {
 		return err
 	}
+	vacation, err := readVacation(ctx, tx)
+	if err != nil {
+		return err
+	}
+	deadline := vacation.window(chore, window).End
 	rows, err := tx.QueryContext(ctx, `SELECT completion_id FROM family_task_participation WHERE attempt_id=? AND completion_id IS NOT NULL`, id)
 	if err != nil {
 		return err
@@ -409,7 +424,7 @@ func undoFamilyAttempt(ctx context.Context, tx *sql.Tx, id int64, today string) 
 		return err
 	}
 	for _, u := range users {
-		if backdated && deadline < today {
+		if backdated && deadline >= window.Start && deadline < today {
 			var schedule int64
 			if err := tx.QueryRowContext(ctx, `SELECT m.schedule_id FROM family_task_members m
 				JOIN family_task_attempts a ON a.plan_id=m.plan_id WHERE a.id=? AND m.user_id=?`, id, u).Scan(&schedule); err != nil {

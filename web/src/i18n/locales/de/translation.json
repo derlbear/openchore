@@ -56,6 +56,23 @@
     "undo": "Erledigung zurücknehmen",
     "undoConfirm": "Diese Erledigung und alle zugehörigen Punktebuchungen zurücknehmen?"
   },
+  "vacation": {
+    "title": "Ferienplan",
+    "description": "Lege Ferienzeiten fest und wähle, welche Aufgaben in dieser Zeit gelten. Anfangs- und Enddatum zählen mit.",
+    "start": "Erster Ferientag",
+    "end": "Letzter Ferientag",
+    "add": "Ferienzeit hinzufügen",
+    "remove": "Zeitraum entfernen",
+    "tasks": "Aufgaben zuordnen",
+    "mode": {
+      "always": "Immer",
+      "regular": "Nur außerhalb der Ferien",
+      "vacation": "Nur in den Ferien"
+    },
+    "saved": "Ferienplan gespeichert.",
+    "loadFailed": "Der Ferienplan konnte nicht geladen werden.",
+    "saveFailed": "Der Ferienplan konnte nicht gespeichert werden."
+  },
   "mobileApp": {
     "title": "OpenChore auf dem Handy",
     "install": "Als App installieren",

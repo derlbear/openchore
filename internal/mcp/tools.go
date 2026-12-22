@@ -472,7 +472,7 @@ func allTools() []*Tool {
 		desc:   "Read a setting. Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice.",
 		method: http.MethodGet, path: "/admin/settings/{key}", props: map[string]any{"key": str("Setting key.")}})
 	add(endpoint{name: "set_setting", title: "Change a setting",
-		desc:   "Change a setting (values are strings, e.g. \"true\"). Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice, family_pet_mode (classic, separate, or progress).",
+		desc:   "Change a setting (values are strings, e.g. \"true\"). Keys: base_url, discord_webhook_url, ai_photo_review, ai_auto_approve, ai_auto_approve_threshold, ai_weekly_summary, tts_voice, family_pet_mode (classic, separate, or progress), family_vacation (JSON object with periods of start/end dates and rules keyed by chore ID: always, regular or vacation).",
 		method: http.MethodPut, path: "/admin/settings/{key}", required: []string{"value"},
 		props: map[string]any{"key": str("Setting key."), "value": str("New value.")}})
 	add(endpoint{name: "get_family_tablet_preferences", title: "Read family tablet preferences", readOnly: true,
