@@ -100,7 +100,7 @@ Das [Manifest](../web/public/manifest.json) startet die installierte Web-App unt
 
 Der [Service Worker](../web/public/sw.js) speichert die statische Offline-Hilfe. API-Antworten, Profile und Medien werden darüber nicht zwischengespeichert, und Schreibanfragen werden bei Verbindungsfehlern nicht automatisch wiederholt. Die [Kinderübersicht](../web/src/components/admin/HouseholdOverview.tsx) bündelt offene Freigaben und Bestätigungen, markierte Aufgaben am gewählten Tag sowie die letzte gespeicherte Sicherung.
 
-Auf dem Tablet führt **Fertig** zur Profilauswahl. Eingaben, Foto- und PIN-Dialoge sowie laufende Schreibanfragen unterbrechen den Inaktivitätstimer. Der globale Farbmodus gilt für die Profilauswahl und die Kinderansichten, deren Skins weiter ihre Formen, Typografie und Anordnung verwenden. [Kopfzeile](../web/src/pages/kid/parts.tsx), [Timer](../web/src/hooks/useIdleRedirect.ts) und [Design-Paletten](../web/src/design/Scopes.tsx).
+In den persönlichen Ansichten von Kindern und Eltern beendet **Fertig** die Sitzung und führt zur Profilauswahl. Eingaben, Foto- und PIN-Dialoge sowie laufende Schreibanfragen unterbrechen den Inaktivitätstimer. Der globale Farbmodus gilt für die Profilauswahl und die Kinderansichten, deren Skins weiter ihre Formen, Typografie und Anordnung verwenden. [Kopfzeile](../web/src/pages/kid/parts.tsx), [Timer](../web/src/hooks/useIdleRedirect.ts) und [Design-Paletten](../web/src/design/Scopes.tsx).
 
 ## 11. API und MCP
 

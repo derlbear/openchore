@@ -28,12 +28,16 @@ describe('TopBar', () => {
     expect(onFinish).toHaveBeenCalledOnce();
   });
 
-  it('keeps the Manage action in the parent header', async () => {
+  it('offers both Manage and Done in the parent header', async () => {
     await i18n.changeLanguage('en');
-    render(<TopBar user={{ ...child, role: 'admin', has_pin: true }} balance={5} onMe={vi.fn()} onManage={vi.fn()} />);
+    const onManage = vi.fn();
+    const onFinish = vi.fn();
+    render(<TopBar user={{ ...child, role: 'admin', has_pin: true }} balance={5} onMe={vi.fn()} onManage={onManage} onFinish={onFinish} />);
 
-    expect(screen.getByRole('button', { name: 'Manage' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Manage' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onManage).toHaveBeenCalledOnce();
+    expect(onFinish).toHaveBeenCalledOnce();
   });
 });
 

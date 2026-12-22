@@ -16,12 +16,12 @@ export function TopBar({ user, balance, onMe, onManage, onFinish }: {
   onMe: () => void;
   /** Grown-ups only: jump to the admin screens. */
   onManage?: () => void;
-  onFinish?: () => void;
+  onFinish: () => void;
 }) {
   const { t, i18n } = useTranslation();
   const weekday = new Date().toLocaleDateString(i18n.language, { weekday: 'long' });
   return (
-    <header className={onFinish ? `${s.topbar} ${s.stickyTopbar}` : s.topbar}>
+    <header className={`${s.topbar} ${s.stickyTopbar}`}>
       <button type="button" className={s.me} onClick={onMe} aria-label={t('kid.me.open', { name: user.name })}>
         <Avatar name={user.name} color={isPersonColor(user.color) ? user.color : null} src={user.avatar_url || null} />
         <span className={s.meDay}>{weekday}</span>
@@ -34,9 +34,7 @@ export function TopBar({ user, balance, onMe, onManage, onFinish }: {
           </button>
         )}
         <PointsChip points={balance} />
-        {onFinish && (
-          <Button className={s.finish} icon="check" onClick={onFinish}>{t('kid.finish')}</Button>
-        )}
+        <Button className={s.finish} icon="check" onClick={onFinish}>{t('kid.finish')}</Button>
       </div>
     </header>
   );

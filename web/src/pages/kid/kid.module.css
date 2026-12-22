@@ -53,7 +53,7 @@
   padding-block: calc(var(--space-4) + env(safe-area-inset-top, 0px)) var(--space-4);
 }
 .stickyTopbar { position: sticky; top: 0; z-index: 4; background: var(--surface); }
-.topbarEnd { display: flex; align-items: center; gap: var(--space-2); }
+.topbarEnd { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .finish { flex: none; white-space: nowrap; }
 
 .me {

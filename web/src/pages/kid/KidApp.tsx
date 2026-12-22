@@ -198,7 +198,7 @@ export const KidApp: React.FC = () => {
           balance={data.points?.balance ?? 0}
           onMe={() => setMeOpen(true)}
           onManage={isAdmin ? toManage : undefined}
-          onFinish={user.role === 'child' ? logout : undefined}
+          onFinish={logout}
         />
         <Routes>
           <Route index element={<TodayScreen {...shared} now={now} onFarm={() => setFarmOpen(true)} onBoard={() => setBoardOpen(true)} />} />
